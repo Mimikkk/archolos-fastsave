@@ -11,4 +11,4 @@ if ($Remove) {
 }
 if (-not $NoBuild) { Invoke-Build }
 Copy-Item $BuildDll $PluginDll -Force
-Write-Host "installed $PluginDll ($((Get-FileHash $PluginDll).Hash.Substring(0,12)))"
+Write-Host "installed $PluginDll"

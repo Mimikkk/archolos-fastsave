@@ -8,10 +8,32 @@ Faster save/load and a quality-of-life plugin setup for **The Chronicles of Myrt
 
 ## zFastSaveLoad
 
+### Install
+
+There is no ready-made download yet, so you build the plugin yourself. This takes about a minute.
+
+You need:
+- **The Chronicles of Myrtana: Archolos** from Steam. It already contains Union, which loads the plugin.
+- **Git**
+- **Visual Studio 2022** (Community is enough) with the workload *Desktop development with C++*, which includes CMake and Ninja.
+
+Close the game, then run in PowerShell:
+
 ```powershell
-tools\dev.ps1            # build and install to System\Autorun\zFastSaveLoad.dll (game must be closed)
-tools\dev.ps1 -Remove    # uninstall
+git clone --recurse-submodules https://github.com/Mimikkk/archolos-fastsave.git
+cd archolos-fastsave
+powershell -ExecutionPolicy Bypass -File tools\dev.ps1
 ```
+
+This builds `build\zFastSaveLoad.dll` and copies it to `System\Autorun\` in the game folder. If Steam or Visual Studio is not
+in its default folder, change `$Archolos` and `$VsVars` in `tools\common.ps1` first.
+
+- **Already have the DLL?** Copy `zFastSaveLoad.dll` to `TheChroniclesOfMyrtana\System\Autorun\`. Nothing else is needed.
+- **Check that it works:** start the game and load a save. `System\zFastSaveLoad\zFastSaveLoad.log` then has an entry for that load.
+- **Update:** `git pull --recurse-submodules`, then run `tools\dev.ps1` again.
+- **Uninstall:** run `tools\dev.ps1 -Remove`, or delete the DLL. The plugin does not change the save format.
+
+### Results
 
 Measured on 2026-12-21 with one mid-game mainland save. The PC was busy with other programs, so single loads can take
 twice as long:
