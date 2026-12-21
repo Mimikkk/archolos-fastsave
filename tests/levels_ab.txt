@@ -1,0 +1,42 @@
+# level change timing: options off / defaults / also KeepResourcesOnChangeLevel, two rounds. Ends with a crash (tests crash.py)
+opts 1
+opt FastStringMap 3
+load 1
+wait 5
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 5
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 5
+opts 0
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 5
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 5
+opts 1
+opt KeepResourcesOnChangeLevel 0
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 5
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 5
+opts 1
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 5
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 5
+opts 0
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 5
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 5
+opts 1
+opt KeepResourcesOnChangeLevel 0
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 5
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 5
+opts 1
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 5
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 5
+crash

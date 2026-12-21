@@ -1,0 +1,17 @@
+# the shipping defaults (no opts line): menu load, real save, load that save, F12, level change and back, quit
+load 1
+wait 60
+save 15
+wait 20
+load 15
+wait 20
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 20
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 20
+load 1
+wait 20
+profile 1
+load 1
+wait 20
+quit

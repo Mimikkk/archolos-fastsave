@@ -1,0 +1,9 @@
+# menu load with options on, a real save, then a crash on another thread
+opts 1
+load 1
+wait 20
+save 15
+wait 5
+crashthread
+wait 200
+quit

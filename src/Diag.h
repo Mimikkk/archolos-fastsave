@@ -1,0 +1,26 @@
+#pragma once
+#include <Windows.h>
+#include <string>
+
+// Always-on diagnostics. Everything lives in System\zFastSaveLoad\:
+//   zFastSaveLoad.log   one block per load / save, warnings, crash notices
+//   state.bin           memory-mapped breadcrumbs: they survive a crash or a killed process, and the next
+//                       start reports them if the previous run did not exit cleanly
+//   crash\*.txt, *.dmp  crash report and minidump
+namespace Diag {
+  void Init(const std::string& dir, const char* version);   // DllMain
+  void LateInit();                                          // first menu / frame: exception filter, module list
+  const std::string& Dir();
+
+  void Log(const char* fmt, ...);        // one timestamped line
+  FILE* OpenLog();                       // for multi-line blocks
+  void Crumb(const char* fmt, ...);      // breadcrumb only (cheap, no file I/O)
+  void SetPhase(const char* fmt, ...);   // what the game is doing right now
+  void RefreshModules();
+
+  void NoteHook(unsigned addr);          // remembers what was at the address before we hook it
+  void ReportHooks();                    // logs hooks that are missing or shared with another module
+
+  typedef void (*PutFn)(const char* fmt, ...);
+  void SetReportExtra(void (*fn)(PutFn put));   // options / counters for the crash report (must not allocate)
+}

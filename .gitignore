@@ -1,0 +1,7 @@
+*.log
+.vs/
+build/
+out/
+prof/
+results/
+__pycache__/

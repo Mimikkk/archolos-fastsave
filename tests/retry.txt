@@ -1,0 +1,65 @@
+# Die, load, die, load: the same save 14 times in a row. Load times must stay the same and memory must not grow.
+opts 1
+opt KeepResources 0
+opt KeepResourcesOnChangeLevel 0
+opt FastWaypoints 0
+opt FastFileWrite 0
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+die
+wait 60
+load 1
+wait 60
+quit

@@ -1,0 +1,15 @@
+# profile with the defaults: menu load, then five F12
+profile 1
+load 1
+wait 5
+load 1
+wait 5
+load 1
+wait 5
+load 1
+wait 5
+load 1
+wait 5
+load 1
+wait 5
+quit

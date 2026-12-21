@@ -1,0 +1,22 @@
+# every verify mode on the menu load and one F12
+opts 1
+opt FastLineRead 3
+opt FastGroundTraces 3
+opt FastInventoryLoad 3
+opt FastLightCache 3
+opt FastProtect 3
+opt FastLightPolys 3
+opt FastRayTree 3
+opt FastFileExists 3
+opt FastZoneSort 3
+opt FastBufferRead 3
+opt FastVarReset 3
+opt FastAniSearch 3
+opt FastWords 3
+opt FastNpcDelete 3
+opt FastRoutines 3
+load 1
+wait 5
+load 1
+wait 5
+quit

@@ -1,0 +1,21 @@
+# memory safety: freed blocks are filled and checked for later writes, while dying, loading and changing levels
+opts 1
+opt KeepResources 0
+opt FastHeap 3
+load 1
+wait 20
+die
+wait 30
+load 1
+wait 20
+die
+wait 30
+load 1
+wait 20
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 20
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 20
+load 1
+wait 20
+quit

@@ -1,0 +1,29 @@
+# is the loaded world the same with options off and on? load + save in one frame, alternating
+opts 0
+load 1
+wait 5
+opts 0
+load 1
+rawsave 14
+wait 3
+opts 1
+load 1
+rawsave 15
+wait 3
+opts 0
+load 1
+rawsave 16
+wait 3
+opts 1
+load 1
+rawsave 17
+wait 3
+opts 0
+load 1
+rawsave 18
+wait 3
+opts 1
+load 1
+rawsave 19
+wait 3
+quit

@@ -1,0 +1,77 @@
+#pragma once
+#include <cstdio>
+#include <string>
+
+namespace Gothic_II_Addon {
+  // Optimization switches from Gothic.ini [ZFASTSAVELOAD]: 0 = off, 1 = on, 2 = A/B (alternates per load / save),
+  // 3 = on + verify against the original (slow; not for KeepResources, FastWaypoints, FastFileRead, FastFileWrite, FastInfoSort,
+  // FastRayCacheList and FastWaypointLoad).
+  enum OptId { OPT_Keep, OPT_KeepLevel, OPT_Waypoints, OPT_FileRead, OPT_LineRead, OPT_StringMap, OPT_FileWrite, OPT_InfoSort,
+               OPT_RayCache, OPT_GroundTrace, OPT_InvLoad, OPT_LightCache, OPT_Protect, OPT_LightPolys, OPT_WayLoad, OPT_RayTree, OPT_Heap, OPT_FileExists,
+               OPT_ZoneSort, OPT_Buffer, OPT_VarReset, OPT_AniSearch, OPT_Words, OPT_NpcDelete, OPT_Routines, OPT_COUNT };
+  extern const char* const g_optKeys[OPT_COUNT];
+  extern const char g_optLetters[OPT_COUNT + 1];
+  extern int  g_optMode[OPT_COUNT];        // as configured
+  extern bool g_optOn[OPT_COUNT];          // effective state, recomputed at every session start
+
+  // A session is one load / save / level change / new game.
+  enum Kind { K_NONE, K_LOAD, K_SAVE, K_LEVEL, K_NEW };
+  bool IsMainThread();
+  bool InSession();
+
+  struct Stats {
+    long fastWp;
+    long readServed, readFills, seekFast, readPosBad;
+    long lineFast, lineChecked, lineBad;
+    long mapFast, mapRebuild, mapBad;
+    long writeBuffered, writeFlushes, writeBad;
+    long infoCount, infoFast; unsigned infoHash;     // dialog list after the last rebuild
+    long rayFast;                                    // ray caches unlinked without walking the list
+    long traceHit, traceMiss, traceBad;              // remembered static world traces
+    long invFast, invSlow, invBad;                   // inventory items that skipped the world list search
+    long cacheSkipped, cacheBad;                     // light cache clears that had nothing to clear
+    long protectSkipped, protectBad;                 // VirtualProtect calls that change nothing
+    long lightKnown, lightNew, lightBad;             // polygon sets of lights
+    long wayFast, wayCount; unsigned wayHash;        // waypoint list after loading
+    long treeFast, treeBad;                          // ray octrees built
+    long heapServed, heapMB, heapChecked, heapBad;   // small blocks from our own allocator
+    long existFast, existMiss, existBad;               // archive lookups answered from our own name list
+    long zoneSorts, zoneCount, zoneBad;              // zones and sounds sorted by position
+    long bufLines, bitReads, bitBad;                 // reads from archives in memory
+    long varResets, varBad;                          // deleted objects removed from the script variables
+    long aniFast, aniBad;                            // animations found by name
+    long words, wordBad;                             // words taken from archive lines
+    long npcAsleep, npcItems, npcBad;                // NPCs deleted without waking them up, items they dropped
+    long rtnFast, rtnBuilds, rtnBad;                 // daily routines of single NPCs
+    long faults;                                     // engine errors reported during the session
+  };
+  extern Stats S;
+
+  // Optimizations.cpp
+  void Opt_SessionBegin();
+  void Opt_SessionEnd();
+  void Opt_WriteStats(FILE* f);
+
+  // WorldOpts.cpp
+  void WorldOpts_SessionBegin();
+  void WorldOpts_WriteStats(FILE* f);
+
+  // LoopOpts.cpp
+  void LoopOpts_SessionBegin();
+  void LoopOpts_WriteStats(FILE* f);
+  void LoopOpts_ForgetModel(void* proto);
+
+  // NpcOpts.cpp
+  void NpcOpts_SessionBegin();
+  void NpcOpts_WriteStats(FILE* f);
+
+  // Heap.cpp
+  void Heap_SessionBegin();
+  void Heap_SessionEnd();
+
+  // SelfTest.cpp: scripted runs, only active when the environment variable ZFSL_SELFTEST names a script
+  void SelfTest_Init();
+  bool SelfTest_Active();
+  bool SelfTest_AtMenu();                  // true = the menu must not open, a load was requested
+  void SelfTest_OnFrame();
+}

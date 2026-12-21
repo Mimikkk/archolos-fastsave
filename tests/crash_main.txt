@@ -1,0 +1,17 @@
+# menu load with options off, saves off / on in one frame, then a crash on the main thread
+opts 0
+load 1
+wait 20
+rawsave 15
+opts 1
+rawsave 16
+opts 0
+rawsave 17
+opts 1
+rawsave 18
+opts 0
+rawsave 19
+opts 1
+rawsave 14
+wait 5
+crash

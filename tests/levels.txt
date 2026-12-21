@@ -1,0 +1,29 @@
+# level changes to BinSafe worlds and back, with every verify mode
+opts 1
+opt FastLineRead 3
+opt FastGroundTraces 3
+opt FastInventoryLoad 3
+opt FastLightCache 3
+opt FastProtect 3
+opt FastLightPolys 3
+opt FastRayTree 3
+opt FastFileExists 3
+opt FastZoneSort 3
+opt FastBufferRead 3
+opt FastVarReset 3
+opt FastAniSearch 3
+opt FastWords 3
+opt FastNpcDelete 3
+opt FastRoutines 3
+opt FastStringMap 3
+load 1
+wait 20
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 20
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 20
+level ARCHOLOS_SILVERMINE.ZEN START
+wait 20
+level ARCHOLOS_VOLFZACKE.ZEN VOLFZACKE_START
+wait 20
+quit

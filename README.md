@@ -1,0 +1,120 @@
+# archolos-fastsave
+
+Faster save/load and a quality-of-life plugin setup for **The Chronicles of Myrtana: Archolos** (Steam).
+
+- **zFastSaveLoad** (`src/`): Union plugin that makes reloading a save three to four times faster, with a log, metrics and crash reports. See below.
+- [PROPOSAL.md](PROPOSAL.md): the plan it was built from, and what the measurements changed about it.
+- [tools/install-plugins.ps1](tools/install-plugins.ps1): installs and configures the Union plugins below.
+
+## zFastSaveLoad
+
+```powershell
+tools\dev.ps1            # build and install to System\Autorun\zFastSaveLoad.dll (game must be closed)
+tools\dev.ps1 -Remove    # uninstall
+```
+
+Measured on 2026-12-21 with one mid-game mainland save. The PC was busy with other programs, so single loads can take
+twice as long:
+
+| | Options off | Options on |
+|---|---|---|
+| Reload the same save (F12, or after dying) | 3.8 - 5.3 s | 1.2 - 1.6 s |
+| Load from the main menu | 6.7 - 10.0 s | 2.4 - 3.5 s |
+| Level change to the mainland | 6.0 / 6.7 s | 3.0 / 3.6 s |
+| Level change to the sewers | 1.9 / 2.1 s | 1.1 / 1.1 s |
+| Save | 0.45 - 0.49 s | 0.41 - 0.42 s (with `FastFileWrite` on as well) |
+
+Dying and reloading 40 times in a row: 1.25 s per load at the start, 1.37 s at the end. Memory grows by 1 - 2 MB per load,
+also with all options off. In most runs it also jumps once by 70 - 110 MB, seen only with the options on; it does not add up.
+
+Not tested: the worlds Island, Ulryk and Endgame.
+
+**Known problem:** in 2 of about 80 test runs the game got stuck while closing (once for 22 s, once until it was killed after
+75 s). The cause is unknown and the last 30 runs closed normally. The next start logs what the stuck run did last.
+
+### Settings
+
+`System\Gothic.ini`, section `[ZFASTSAVELOAD]`; the keys appear after the first start. Edit them while the game is closed.
+0 = off, 1 = on, 2 = alternate per load (for measuring), 3 = on and compare every result with the original (slow, marked V).
+
+| Key | Default | What it speeds up |
+|---|---|---|
+| `FastFileRead` | 1 | Tiny file reads are served from a 64 KB buffer (147 million of them when the mainland is read) |
+| `FastLineRead` (V) | 1 | Text lines are read from that buffer instead of one engine call per byte |
+| `FastStringMap` (V) | 1 | Property names in BinSafe worlds (sewers, silver mine, ...) |
+| `FastInfoSort` | 1 | Builds the list of 8,583 dialogs with one sort: 45 - 58 ms down to 6 - 7 ms |
+| `FastRayCacheList` | 1 | Removing NPCs no longer walks the list of all ray caches |
+| `FastGroundTraces` (V) | 1 | Remembers where the ground is below objects while the world stays the same (about 12 MB) |
+| `FastInventoryLoad` (V) | 1 | Inventory items are no longer searched among all world objects |
+| `FastLightCache` (V) | 1 | An empty table is no longer scanned for each of 88,000 removed objects |
+| `FastProtect` (V) | 1 | 33,000 calls per load that make an already writable page writable |
+| `FastLightPolys` (V) | 1 | Polygons in reach of a light are computed once instead of three times per load |
+| `FastWaypointLoad` | 1 | Appending one of 18,159 waypoints no longer walks the whole list |
+| `FastRayTree` (V) | 1 | Polygon centres are computed once while the ray trees are built (menu load, level change) |
+| `FastHeap` (V) | 1 | Own allocator for small blocks while loading: 6 million blocks per F12 |
+| `FastFileExists` (V) | 1 | 8,000 lookups of textures that do not exist (menu load) |
+| `FastZoneSort` (V) | 1 | Sorts 2,670 zones and sounds 142 times per load, on prepared keys |
+| `FastBufferRead` (V) | 1 | 840,000 lines and unaligned data are read from memory in one piece |
+| `FastVarReset` (V) | 1 | Script variables of the 13,000 deleted items and NPCs |
+| `FastAniSearch` (V) | 1 | Looks up animations by name in a table |
+| `FastWords` (V) | 1 | Splits text into words without appending single characters |
+| `FastNpcDelete` (V) | 1 | 5,700 sleeping NPCs are deleted without loading their models first. V does not cover that skipped step |
+| `FastRoutines` (V) | 1 | Daily routines are found per NPC instead of walking the routines of all NPCs |
+| `KeepResources` | 0 | Works, but gains only 1 - 3 % on F12, within the noise |
+| `KeepResourcesOnChangeLevel` | 0 | No gain, uses more memory |
+| `FastWaypoints` | 0 | Nothing to do: Archolos' own `KmLib.dll` answers these lookups first |
+| `FastFileWrite` | 0 | Nothing to do: only 3 small writes per save |
+| `KeepResourcesMinFreeMB` | 1200 | `KeepResources` is skipped below this much free address space |
+| `Profiler` | 0 | 1 = sampling profiler, view the dumps with `tools\flame.py` |
+
+### Log, metrics and crash reports
+
+Everything is in `System\zFastSaveLoad\`:
+- `zFastSaveLoad.log`: one block per load or save with the time of each engine step, plus warnings. `!!!` marks real problems.
+- `metrics.csv`: one row per load or save.
+- `crash\*.txt` and `*.dmp`: report and minidump of a crash. `python -I tools\crash.py` adds function names to the newest one.
+- If the game was killed or crashed without a report, the next start logs what it was doing last.
+
+A crash while the plugins are still being loaded, before the log is open, is not reported.
+
+### Tests in the real game
+
+`tools\selftest.ps1` runs a script inside the game. It copies your saves and ini files first and puts them back afterwards.
+
+| Script in `tests\` | Checks |
+|---|---|
+| `defaults.txt` | Menu load, save, load, level change, F12 and quit with the default settings |
+| `retry.txt` | Dies and loads the same save 14 times: load times must stay the same and memory must not grow |
+| `heap.txt` | Memory safety: looks for writes to freed blocks while dying, loading and changing levels |
+| `verify.txt`, `levels.txt` | Compares fast and original results: menu load, F12, sewers, silver mine, Volfzacke's world |
+| `loaded_state.txt` | Whether the loaded world is the same with options off and on; evaluate with `tools\savecmp.py` |
+| `f12_ab.txt`, `levels_ab.txt`, `keep.txt` | Timings with options off and on |
+| `memory_off.txt` | Memory over several level changes with options off |
+| `crash_main.txt`, `crash_thread.txt` | Crash reports (run with `-ExpectCrash`). The game's crash window overwrites the clipboard |
+
+## Union plugins
+
+Union ships with Archolos (UNION 1.0m in `System\Shw32.dll` and `Data\Union.vdf`, identical to the Workshop build),
+so it needs no installation. The script copies three plugin VDFs from your Gothic II Workshop downloads into
+`Archolos\Data\`. It then adds their settings to `System\Gothic.ini`, mirroring your Gothic II configuration.
+
+| Plugin | File | Keys |
+|---|---|---|
+| Item locator (Hedin's Union Vob Locator) | `Hedin_Union_Vob_Locator.vdf` | `=` on/off, `-` switch mode, `;` max distance |
+| Map locator (ItemMap, Sefaris) | `ItemMapPlugin.vdf` | open any map; `Shift+]` opens it without a map item |
+| zUtilities (Franisz) | `zUtilities.vdf` | **`Z` cycles game speed 1.0× / 2.5×**; `F10` quick save, `F12` quick load (slots 15–20) |
+
+All three ship a Union options menu (normally Options → Union). It is untested whether it shows up in Archolos' customized menus.
+If it doesn't, edit the `[ZUTILITIES]`, `[UNION_VOB_LOCATOR]` and `[ITEMMAP]` sections while the game is closed.
+
+```powershell
+tools\install-plugins.ps1           # install (game must be closed; Gothic.ini is backed up first)
+tools\install-plugins.ps1 -Remove   # remove the VDFs again
+```
+
+Existing sections in `Gothic.ini` are never overwritten, so re-running the script keeps your in-game changes.
+
+Not installed on purpose:
+- **zMiscUtils:** its `PostLoadDelay=750` would undo Archolos' own 500 ms post-load setting.
+- **Union_FpsImprover (`GothicEngineImprover.dll`):** likely the same family as the `GothicEngineImproveLoadSpeed.dll`
+  Archolos already bundles. Two copies hooking the same engine functions is not worth the risk.
