@@ -15,7 +15,7 @@ There is no ready-made download yet, so you build the plugin yourself. This take
 You need:
 - **The Chronicles of Myrtana: Archolos** from Steam. It already contains Union, which loads the plugin.
 - **Git**
-- **Visual Studio 2022** (Community is enough) with the workload *Desktop development with C++*, which includes CMake and Ninja.
+- **Visual Studio 2022** (Community or just the Build Tools) with the workload *Desktop development with C++*, which includes CMake and Ninja.
 
 Close the game, then run in PowerShell:
 
@@ -25,8 +25,8 @@ cd archolos-fastsave
 powershell -ExecutionPolicy Bypass -File tools\dev.ps1
 ```
 
-This builds `build\zFastSaveLoad.dll` and copies it to `System\Autorun\` in the game folder. If Steam or Visual Studio is not
-in its default folder, change `$Archolos` and `$VsVars` in `tools\common.ps1` first.
+This builds `build\zFastSaveLoad.dll` and copies it to `System\Autorun\` in the game folder. Visual Studio is
+found automatically. If Steam is not in its default folder, change `$Archolos` in `tools\common.ps1` first.
 
 - **Already have the DLL?** Copy `zFastSaveLoad.dll` to `TheChroniclesOfMyrtana\System\Autorun\`. Nothing else is needed.
 - **Check that it works:** start the game and load a save. `System\zFastSaveLoad\zFastSaveLoad.log` then has an entry for that load.

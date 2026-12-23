@@ -10,5 +10,6 @@ if ($Remove) {
   return
 }
 if (-not $NoBuild) { Invoke-Build }
+New-Item -ItemType Directory -Force $Autorun | Out-Null   # a fresh Archolos install has no Autorun folder
 Copy-Item $BuildDll $PluginDll -Force
 Write-Host "installed $PluginDll"
