@@ -17,12 +17,15 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
+#include <ctime>
 #include <Union/Hook.h>
 #include "DevOverride.h"
 #include <ZenGin/zGothicAPI.h>
 #include "Diag.h"
 
 #pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "version.lib")
+#pragma comment(lib, "advapi32.lib")
 
 HOOKSPACE(zFastSaveLoad_Diag, GetGameVersion() == Engine_G2A && ZFSL_Active());
 
@@ -93,8 +96,13 @@ static void PrintCrumbs(FILE* f, const State& s) {
   }
 }
 
+static ULONGLONG g_unclean = 0;           // start of the previous run in seconds since 1970, if it ended without a report
+
 static void ReportPreviousRun(const State& s) {
   if (s.magic != kMagic || s.size != sizeof(State) || s.exitKind != 0) return;
+  SYSTEMTIME utc; FILETIME ft;
+  if (TzSpecificLocalTimeToSystemTime(nullptr, &s.started, &utc) && SystemTimeToFileTime(&utc, &ft))
+    g_unclean = (((ULONGLONG)ft.dwHighDateTime << 32 | ft.dwLowDateTime) - 116444736000000000ull) / 10000000;
   if (FILE* f = OpenLog()) {
     fprintf(f, "!!! The previous run (started %04d-%02d-%02d %02d:%02d:%02d, plugin %.63s) did not exit cleanly and left no crash report:\n"
                "    it was killed, hung, or died without an exception. Last activity after %.1f s, last phase: %.159s\n"
@@ -131,6 +139,17 @@ void RefreshModules() {
     strncpy(m.name, base ? base + 1 : path, sizeof(m.name) - 1);
   }
   g_modCount = n;
+}
+
+unsigned LargestFreeBlockMB() {
+  MEMORY_BASIC_INFORMATION mi; SIZE_T best = 0;
+  for (uintptr_t a = 0x10000; VirtualQuery((void*)a, &mi, sizeof(mi)); ) {
+    if (mi.State == MEM_FREE && mi.RegionSize > best) best = mi.RegionSize;
+    uintptr_t next = (uintptr_t)mi.BaseAddress + mi.RegionSize;
+    if (next <= a) break;
+    a = next;
+  }
+  return (unsigned)(best >> 20);
 }
 
 static const Mod* FindMod(uintptr_t a) {
@@ -230,7 +249,7 @@ static void WriteReport() {
     MEMORYSTATUSEX ms{ sizeof(ms) }; GlobalMemoryStatusEx(&ms);
     PROCESS_MEMORY_COUNTERS_EX pm{}; pm.cb = sizeof(pm);
     GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pm, sizeof(pm));
-    Put("private memory %u MB (peak %u MB), free address space %u MB\r\n", (unsigned)(pm.PrivateUsage >> 20), (unsigned)(pm.PeakPagefileUsage >> 20), (unsigned)(ms.ullAvailVirtual >> 20));
+    Put("private memory %u MB (peak %u MB), free address space %u MB, largest free block %u MB\r\n", (unsigned)(pm.PrivateUsage >> 20), (unsigned)(pm.PeakPagefileUsage >> 20), (unsigned)(ms.ullAvailVirtual >> 20), LargestFreeBlockMB());
     Put("phase: %.159s\r\n", g_st->phase);
     if (g_extra) { __try { g_extra(&Put); } __except (EXCEPTION_EXECUTE_HANDLER) { Put("(options unavailable)\r\n"); } }
     Put("\r\npossible call stack (return addresses on the stack, may contain stale ones; tools\\crash.py adds names):\r\n");
@@ -420,6 +439,75 @@ void Init(const std::string& dir, const char* version) {
   AddVectoredExceptionHandler(0, Vectored);
 }
 
+// Some crashes never reach a handler inside the process (fail fast, 0xC0000409, and hangs). Windows records them, so the
+// next start looks there. Own thread: the event log service can be slow.
+static DWORD WINAPI PreviousRunThread(void*) {
+  HANDLE log = OpenEventLogA(nullptr, "Application");
+  if (!log) return 0;
+  static DWORD buf[0x10000 / 4];
+  DWORD got = 0, need = 0; int found = 0;
+  const DWORD until = (DWORD)time(nullptr) - (GetTickCount() - g_startTick) / 1000;   // start of this run
+  for (bool more = true; more && ReadEventLogA(log, EVENTLOG_SEQUENTIAL_READ | EVENTLOG_BACKWARDS_READ, 0, buf, sizeof(buf), &got, &need); )
+    for (char* p = (char*)buf; p < (char*)buf + got; p += ((EVENTLOGRECORD*)p)->Length) {
+      const EVENTLOGRECORD& r = *(EVENTLOGRECORD*)p;
+      if (r.TimeGenerated < g_unclean) { more = false; break; }
+      if (r.TimeGenerated > until) continue;
+      const char* source = p + sizeof(EVENTLOGRECORD);
+      bool crash = !strcmp(source, "Application Error"), hang = !strcmp(source, "Application Hang");
+      if (!crash && !hang) continue;
+      const char* str[8] = {}; const char* q = p + r.StringOffset;
+      for (int i = 0; i < 8 && i < r.NumStrings; i++) { str[i] = q; q += strlen(q) + 1; }
+      if (!str[0] || _stricmp(str[0], "Gothic2.exe") != 0) continue;
+      if (crash && str[7]) Log("Windows recorded a crash of the previous run: exception %.20s at %.60s+%.20s", str[6], str[3], str[7]);
+      else Log("Windows recorded that the previous run %s", crash ? "crashed" : "stopped responding");
+      if (++found >= 5) { more = false; break; }
+    }
+  CloseEventLog(log);
+  if (!found) Log("Windows recorded no crash of the previous run");
+  return 0;
+}
+
+// GD3D11 has no version resource, but its version is in the DLL as text: "X17.8-dev17 (Sep 15 2024) ...".
+static void Gd3d11Version(HMODULE h, char (&out)[64]) {
+  MODULEINFO mi{};
+  if (!GetModuleInformation(GetCurrentProcess(), h, &mi, sizeof(mi))) return;
+  __try {
+    const char* p = (const char*)mi.lpBaseOfDll; const char* end = p + mi.SizeOfImage - sizeof(out);
+    for (; p < end; p++)
+      if (p[0] == 'X' && p[1] == '1' && isdigit((unsigned char)p[2]) && p[3] == '.' && isdigit((unsigned char)p[4]) && p[5] == '-') {
+        for (int i = 0; i < 40 && p[i] >= ' ' && p[i] < 127; i++) { out[i] = p[i]; if (p[i] == ')') break; }
+        break;
+      }
+  } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+// The renderer has a large influence on the loading time, so its version belongs in the log.
+static void LogRenderer() {
+  HMODULE h[256]; DWORD need = 0;
+  if (!EnumProcessModules(GetCurrentProcess(), h, sizeof(h), &need)) return;
+  char win[MAX_PATH] = {}; UINT winLen = GetWindowsDirectoryA(win, MAX_PATH);
+  bool own = false;
+  for (DWORD i = 0; i < need / sizeof(HMODULE) && i < 256; i++) {
+    char path[MAX_PATH] = {};
+    if (!GetModuleFileNameA(h[i], path, MAX_PATH - 1) || _strnicmp(path, win, winLen) == 0) continue;   // not the ones of Windows
+    const char* base = strrchr(path, '\\'); base = base ? base + 1 : path;
+    bool gd3d11 = strstr(path, "\\GD3D11\\") && !_strnicmp(base, "g2a", 3);
+    if (!gd3d11 && _stricmp(base, "ddraw.dll") && _strnicmp(base, "dxvk", 4) && _stricmp(base, "d3d9.dll") && _stricmp(base, "d3d11.dll")) continue;
+    own = true;
+    std::string name, version; DWORD zero = 0, size = GetFileVersionInfoSizeA(path, &zero);
+    std::string info(size, 0);
+    struct { WORD lang, page; } *tr = nullptr; UINT n = 0;
+    if (size && GetFileVersionInfoA(path, 0, size, &info[0]) && VerQueryValueA(&info[0], "\\VarFileInfo\\Translation", (void**)&tr, &n) && n >= 4) {
+      auto get = [&](const char* key) { char q[80], *v = nullptr; UINT l = 0; sprintf(q, "\\StringFileInfo\\%04x%04x\\%s", tr->lang, tr->page, key); return VerQueryValueA(&info[0], q, (void**)&v, &l) && l ? std::string(v) : std::string(); };
+      name = get("ProductName"); version = get("ProductVersion"); if (version.empty()) version = get("FileVersion");
+    }
+    if (gd3d11) { name = "GD3D11"; char v[64] = {}; Gd3d11Version(h[i], v); version = v; }
+    WIN32_FILE_ATTRIBUTE_DATA fa{}; GetFileAttributesExA(path, GetFileExInfoStandard, &fa);
+    Log("renderer: %s  %.60s %.60s (%lu bytes)", base, name.empty() ? "no version information" : name.c_str(), version.c_str(), fa.nFileSizeLow);
+  }
+  if (!own) Log("renderer: the DirectX of Windows, no replacement");
+}
+
 void LateInit() {
   static bool done = false;
   if (done) return;
@@ -428,6 +516,8 @@ void LateInit() {
   if (!GetModuleHandleA("dbghelp.dll")) LoadLibraryA((std::string(sys) + "\\dbghelp.dll").c_str());
   RefreshModules();
   ReportHooks();
+  LogRenderer();
+  if (g_unclean) if (HANDLE t = CreateThread(nullptr, 0, PreviousRunThread, nullptr, 0, nullptr)) CloseHandle(t);
   g_prevFilter = SetUnhandledExceptionFilter(TopFilter);
   if (g_prevFilter == TopFilter) g_prevFilter = nullptr;
 }

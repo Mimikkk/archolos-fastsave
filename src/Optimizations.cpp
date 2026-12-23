@@ -664,14 +664,14 @@ static volatile bool g_tracesStale = false;
 void __fastcall DisposeTree_h(void*, void*);
 auto Hook_DisposeTree = HOOK(0x0052BCD0, &DisposeTree_h);
 void __fastcall DisposeTree_h(void* tree, void* edx) {
-  g_tracesStale = true;                                 // the remembered polygons are about to be freed
+  if (TreeHasPolygons(tree)) g_tracesStale = true;      // the remembered polygons are about to be freed
   Hook_DisposeTree(tree, edx);
 }
 
 int __fastcall TreeTrace_h(void*, void*, const float*, const float*, int, float*, void**, void*);
 auto Hook_TreeTrace = HOOK(0x00532550, &TreeTrace_h);
 int __fastcall TreeTrace_h(void* tree, void* edx, const float* from, const float* to, int flags, float* at, void** poly, void* vobs) {
-  if (!InSession() || !g_optOn[OPT_GroundTrace] || !(flags & kTrVobIgnore) || (flags & kTrIgnoreTransp) || *(void**)0x008D7EBC || !IsMainThread())
+  if (!InSession() || !g_optOn[OPT_GroundTrace] || !(flags & kTrVobIgnore) || (flags & kTrIgnoreTransp) || *(void**)0x008D7EBC || !IsMainThread() || !TreeHasPolygons(tree))
     return Hook_TreeTrace(tree, edx, from, to, flags, at, poly, vobs);
   if (g_tracesStale) { g_tracesStale = false; g_traces.clear(); }
   TraceKey k; k.tree = tree; k.flags = flags; memcpy(k.p, from, 12); memcpy(k.p + 3, to, 12);

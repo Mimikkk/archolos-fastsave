@@ -17,6 +17,7 @@ namespace Diag {
   void Crumb(const char* fmt, ...);      // breadcrumb only (cheap, no file I/O)
   void SetPhase(const char* fmt, ...);   // what the game is doing right now
   void RefreshModules();
+  unsigned LargestFreeBlockMB();         // walks the address space: some milliseconds at most
 
   void NoteHook(unsigned addr);          // remembers what was at the address before we hook it
   void ReportHooks();                    // logs hooks that are missing or shared with another module

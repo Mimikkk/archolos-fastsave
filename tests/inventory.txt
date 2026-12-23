@@ -1,0 +1,12 @@
+# opening the inventory must not make the plugin forget ground traces and light polygons (issue #1)
+# the second and third load must both have ground traces "new" close to 0
+opts 1
+load 20
+wait 60
+load 20
+wait 20
+inventory
+wait 20
+load 20
+wait 20
+quit

@@ -8,6 +8,8 @@
 //   level WORLD.ZEN WP       level change, like a oCTriggerChangeLevel would do
 //   wait N                   N rendered frames
 //   die                      kills the player, like losing a fight (then load again: the usual way to play)
+//   inventory                opens and closes the inventory (its small world is disposed of when it closes)
+//   lowmem N                 sets LowMemoryWarningMB
 //   opts V                   set every optimization to V (0 / 1); opt KEY V sets a single one
 //   profile 0|1              sampling profiler
 //   log TEXT                 note in the log
@@ -118,6 +120,8 @@ static void RunCommands() {
   else if (c.op == "save") gameMan->Write_Savegame(atoi(c.a.c_str()));
   else if (c.op == "level") { g_levelFrom = Sessions(); ogame->TriggerChangeLevel(zSTRING(c.a.c_str()), zSTRING(c.b.c_str())); }
   else if (c.op == "die") { if (oCNpc::player) { oCNpc::player->SetAttribute(NPC_ATR_HITPOINTS, 0); oCNpc::player->DoDie(nullptr); } }
+  else if (c.op == "inventory") { if (oCNpc::player) { oCNpc::player->OpenInventory(0); oCNpc::player->CloseInventory(); } }
+  else if (c.op == "lowmem") g_lowMemoryMB = atoi(c.a.c_str());
   else if (c.op == "crash") *(volatile int*)0 = 1;
   else if (c.op == "crashthread") CloseHandle(CreateThread(nullptr, 0, CrashThreadProc, nullptr, 0, nullptr));
   else if (c.op == "quit") Quit();

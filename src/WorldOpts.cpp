@@ -112,7 +112,7 @@ static volatile bool g_lightsStale = false;
 
 void __fastcall DisposeTreeL_h(void*, void*);
 auto Hook_DisposeTreeL = HOOK(0x0052BCD0, &DisposeTreeL_h);
-void __fastcall DisposeTreeL_h(void* tree, void* edx) { g_lightsStale = true; Hook_DisposeTreeL(tree, edx); }
+void __fastcall DisposeTreeL_h(void* tree, void* edx) { if (TreeHasPolygons(tree)) g_lightsStale = true; Hook_DisposeTreeL(tree, edx); }
 
 static LightKey KeyOf(void* light) {
   LightKey k; memset(&k, 0, sizeof(k));

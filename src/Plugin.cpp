@@ -421,6 +421,7 @@ void __fastcall Render_h(void* self, void* edx) {
   EnsureConfigured();
   Diag::LateInit();
   if (SelfTest_Active()) SelfTest_OnFrame();
+  Fixes_OnFrame();
   if (!g_row.open || g_kind != K_NONE) { Hook_Render(self, edx); return; }
   // frames after a load: the first one contains the engine's fixed precache wait, later ones show lazy loading
   int before = g_sessionCount;
@@ -462,6 +463,8 @@ static void EnsureConfigured() {
     auto ini = [](const char* key, int def) { return zoptions->ReadInt(zSTRING("ZFASTSAVELOAD"), key, def); };
     g_profLevel = ini("Profiler", 0);
     g_keepMinFreeMB = ini("KeepResourcesMinFreeMB", 1200);
+    g_lowMemoryMB = ini("LowMemoryWarningMB", 250);
+    g_fixSkyCrash = ini("FixSkyCrash", 1) != 0;
     for (int i = 0; i < OPT_COUNT; i++) { g_optMode[i] = ini(g_optKeys[i], g_optDefault[i]); g_optOn[i] = g_optMode[i] != 0; }
   }
   Diag::Log("settings: %s, profiler %d, KeepResources needs %d MB free address space (%u MB free now)", OptString().c_str(), g_profLevel, g_keepMinFreeMB, FreeVA());

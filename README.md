@@ -51,6 +51,10 @@ also with all options off. In most runs it also jumps once by 70 - 110 MB, seen 
 
 Not tested: the worlds Island, Ulryk and Endgame.
 
+**The renderer matters:** one player measured 14 s per reload with the GD3D11 version `X17.8-dev3` (2021) and 3.7 s with
+`X17.8-rev'SK9` (2025), see [issue #1](https://github.com/Mimikkk/archolos-fastsave/issues/1). If your loads are much slower
+than the table, look at the `renderer:` lines in the log and try a newer GD3D11 or another renderer.
+
 **Known problem:** in 2 of about 80 test runs the game got stuck while closing (once for 22 s, once until it was killed after
 75 s). The cause is unknown and the last 30 runs closed normally. The next start logs what the stuck run did last.
 
@@ -87,6 +91,8 @@ Not tested: the worlds Island, Ulryk and Endgame.
 | `FastWaypoints` | 0 | Nothing to do: Archolos' own `KmLib.dll` answers these lookups first |
 | `FastFileWrite` | 0 | Nothing to do: only 3 small writes per save |
 | `KeepResourcesMinFreeMB` | 1200 | `KeepResources` is skipped below this much free address space |
+| `LowMemoryWarningMB` | 250 | Shows a message when less address space than this is free, or no block of 50 MB: the game would soon crash while saving or loading. 0 = off |
+| `FixSkyCrash` | 1 | Resets the engine's table of clipped vertices before it overflows (crashes in `zCPolygon::ClipToFrustum` / `ClipToPlane`) |
 | `Profiler` | 0 | 1 = sampling profiler, view the dumps with `tools\flame.py` |
 
 ### Log, metrics and crash reports
@@ -95,7 +101,8 @@ Everything is in `System\zFastSaveLoad\`:
 - `zFastSaveLoad.log`: one block per load or save with the time of each engine step, plus warnings. `!!!` marks real problems.
 - `metrics.csv`: one row per load or save.
 - `crash\*.txt` and `*.dmp`: report and minidump of a crash. `python -I tools\crash.py` adds function names to the newest one.
-- If the game was killed or crashed without a report, the next start logs what it was doing last.
+- If the game was killed or crashed without a report, the next start logs what it was doing last, and what Windows recorded
+  about it. Some crashes (`0xC0000409`) end the process at once, so the plugin cannot write a report for them.
 
 A crash while the plugins are still being loaded, before the log is open, is not reported.
 
@@ -107,6 +114,7 @@ A crash while the plugins are still being loaded, before the log is open, is not
 |---|---|
 | `defaults.txt` | Menu load, save, load, level change, F12 and quit with the default settings |
 | `retry.txt` | Dies and loads the same save 14 times: load times must stay the same and memory must not grow |
+| `inventory.txt` | Opening the inventory between two loads must not slow down the second one |
 | `heap.txt` | Memory safety: looks for writes to freed blocks while dying, loading and changing levels |
 | `verify.txt`, `levels.txt` | Compares fast and original results: menu load, F12, sewers, silver mine, Volfzacke's world |
 | `loaded_state.txt` | Whether the loaded world is the same with options off and on; evaluate with `tools\savecmp.py` |

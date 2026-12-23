@@ -51,6 +51,13 @@ namespace Gothic_II_Addon {
   void Opt_SessionBegin();
   void Opt_SessionEnd();
   void Opt_WriteStats(FILE* f);
+  // The inventory and item previews use small worlds of their own and dispose of them when they close. Such a tree has no
+  // polygons, so nothing that is remembered about the real world becomes invalid. (An empty tree still has one leaf.)
+  //   zCBspTree: +0C mesh, +10 polygons, +14 nodes, +20 number of leaves
+  inline bool TreeHasPolygons(const void* tree) {
+    const unsigned* t = (const unsigned*)tree;
+    return t[0x0C / 4] || t[0x10 / 4] || t[0x14 / 4] || t[0x20 / 4];
+  }
 
   // WorldOpts.cpp
   void WorldOpts_SessionBegin();
@@ -68,6 +75,11 @@ namespace Gothic_II_Addon {
   // Heap.cpp
   void Heap_SessionBegin();
   void Heap_SessionEnd();
+
+  // Fixes.cpp
+  extern int g_lowMemoryMB;
+  extern bool g_fixSkyCrash;
+  void Fixes_OnFrame();
 
   // SelfTest.cpp: scripted runs, only active when the environment variable ZFSL_SELFTEST names a script
   void SelfTest_Init();
