@@ -10,9 +10,10 @@ Faster save/load and a quality-of-life plugin setup for **The Chronicles of Myrt
 
 ### Install
 
-There is no ready-made download yet, so you build the plugin yourself. This takes about a minute.
+Download `zFastSaveLoad-<version>.zip` from the [latest release](https://github.com/Mimikkk/archolos-fastsave/releases/latest), close
+the game and copy `zFastSaveLoad.dll` to `TheChroniclesOfMyrtana\System\Autorun\`. Create the folder `Autorun` if it does not exist.
 
-You need:
+To build it yourself instead (about a minute), you need:
 - **The Chronicles of Myrtana: Archolos** from Steam. It already contains Union, which loads the plugin.
 - **Git**
 - **Visual Studio 2022** (Community or just the Build Tools) with the workload *Desktop development with C++*, which includes CMake and Ninja.
@@ -28,9 +29,8 @@ powershell -ExecutionPolicy Bypass -File tools\dev.ps1
 This builds `build\zFastSaveLoad.dll` and copies it to `System\Autorun\` in the game folder. Visual Studio is
 found automatically. If Steam is not in its default folder, change `$Archolos` in `tools\common.ps1` first.
 
-- **Already have the DLL?** Copy `zFastSaveLoad.dll` to `TheChroniclesOfMyrtana\System\Autorun\`. Nothing else is needed.
 - **Check that it works:** start the game and load a save. `System\zFastSaveLoad\zFastSaveLoad.log` then has an entry for that load.
-- **Update:** `git pull --recurse-submodules`, then run `tools\dev.ps1` again.
+- **Update:** replace the DLL with the one from the new release, or `git pull --recurse-submodules`, then run `tools\dev.ps1` again.
 - **Uninstall:** run `tools\dev.ps1 -Remove`, or delete the DLL. The plugin does not change the save format.
 
 ### Results
