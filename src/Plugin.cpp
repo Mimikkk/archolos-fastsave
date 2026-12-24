@@ -550,6 +550,7 @@ static void EnsureConfigured() {
     g_lowMemoryMB = ini("LowMemoryWarningMB", 250);
     g_stutterMs = ini("StutterLogMs", 0);
     g_saveNotice = ini("SaveNotice", 1) != 0;
+    g_worldCacheFile = ini("WorldCacheFile", 1) != 0;
     g_soundCacheMB = ini("SoundCacheMB", 100);
     g_soundCacheMs = ini("SoundCacheMs", 600000);
     g_fixSkyCrash = ini("FixSkyCrash", 1) != 0;

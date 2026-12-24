@@ -21,6 +21,7 @@
 #include <cstdint>
 #include "Common.h"
 #include "Diag.h"
+#include "WorldCache.h"
 
 HOOKSPACE(zFastSaveLoad_World, GetGameVersion() == Engine_G2A && ZFSL_Active());
 
@@ -102,12 +103,10 @@ BOOL WINAPI Protect_h(void* p, SIZE_T n, DWORD prot, DWORD* old) {
 //   set: 97 chains of { polygon, value, chain number, next }, new elements in front
 // =====================================================================================================
 static const int kChains = 0x61;
-struct LightKey {
-  unsigned pos[3], range, leafCount; uint64_t leaves;
-  bool operator==(const LightKey& o) const { return memcmp(this, &o, sizeof(*this)) == 0; }
-};
 struct LightHash { size_t operator()(const LightKey& k) const { unsigned h = 2166136261u; for (unsigned i = 0; i < sizeof(k) / 4; i++) { h = (h ^ ((const unsigned*)&k)[i]) * 0x9E3779B1u; h ^= h >> 15; } return h; } };
 static std::unordered_map<LightKey, std::vector<void*>, LightHash> g_lights;   // polygons, last of each chain first
+static std::unordered_map<LightKey, std::vector<void*>, LightHash> g_lightOrder;   // see NoteOrder
+static const int kTreeOfWorld = 0x1AC;
 static volatile bool g_lightsStale = false;
 
 void __fastcall DisposeTreeL_h(void*, void*);
@@ -118,8 +117,9 @@ static LightKey KeyOf(void* light) {
   LightKey k; memset(&k, 0, sizeof(k));
   k.pos[0] = AT(unsigned, light, 0x48); k.pos[1] = AT(unsigned, light, 0x58); k.pos[2] = AT(unsigned, light, 0x68);
   k.range = AT(unsigned, light, 0x144); k.leafCount = AT(unsigned, light, 0x38);
-  uint64_t h = 14695981039346656037ull; void** leaf = AT(void**, light, 0x30);
-  for (unsigned i = 0; i < k.leafCount; i++) { h = (h ^ (unsigned)leaf[i]) * 1099511628211ull; h ^= h >> 29; }
+  uint64_t h = 14695981039346656037ull; char** leaf = AT(char**, light, 0x30);
+  // distances between the leaves: the same in every run of the game
+  for (unsigned i = 0; i < k.leafCount; i++) { h = (h ^ (unsigned)(leaf[i] - leaf[0])) * 1099511628211ull; h ^= h >> 29; }
   k.leaves = h;
   return k;
 }
@@ -158,13 +158,36 @@ static void FillSet(void* light, const std::vector<void*>& polys) {
 // Returns true if the set is filled from memory. Otherwise the original has to run and *store says whether to remember its result.
 static bool LightFromMemory(void* light, LightKey& key, bool& store) {
   store = false;
-  if (g_lightsStale) { g_lightsStale = false; g_lights.clear(); }
+  if (g_lightsStale) { g_lightsStale = false; g_lights.clear(); g_lightOrder.clear(); }
+  // the first light may come before the first ground trace: read the file now. +B8 world, +1AC of the world: tree
+  if (void* world = AT(void*, light, 0xB8)) { void* tree = (char*)world + kTreeOfWorld; if (TreeHasPolygons(tree)) WorldCache_Use(tree); }
   key = KeyOf(light);
   auto it = g_lights.find(key);
   if (it != g_lights.end() && g_optMode[OPT_LightPolys] != 3) { FillSet(light, it->second); S.lightKnown++; return true; }
   store = true;
   return false;
 }
+// The same polygons in the order in which the original adds them: leaf by leaf. Needed for the file, because the chains of a set
+// depend on addresses. leaf: +1C polygons, +20 count
+static void NoteOrder(void* light, const LightKey& key, const std::vector<void*>& polys) {
+  std::unordered_set<void*> left(polys.begin(), polys.end());
+  std::vector<void*>& order = g_lightOrder[key];
+  order.clear();
+  for (unsigned i = 0; i < key.leafCount && !left.empty(); i++) {
+    void* leaf = AT(void**, light, 0x30)[i];
+    void** p = AT(void**, leaf, 0x1C);
+    for (int k = 0, n = AT(int, leaf, 0x20); k < n; k++) if (left.erase(p[k])) order.push_back(p[k]);
+  }
+}
+void Light_FromFile(const LightKey& key, const std::vector<void*>& polys) {
+  if (g_lightsStale) { g_lightsStale = false; g_lights.clear(); g_lightOrder.clear(); }
+  g_lightOrder[key] = polys;
+  std::vector<void*> chains = polys;
+  std::stable_sort(chains.begin(), chains.end(), [](void* a, void* b) { return ((unsigned)a >> 4) % kChains < ((unsigned)b >> 4) % kChains; });
+  g_lights[key] = std::move(chains);
+}
+void Light_ForFile(std::function<void(const LightKey&, const std::vector<void*>&)> each) { for (auto& kv : g_lightOrder) each(kv.first, kv.second); }
+
 static void LightStore(void* light, const LightKey& key) {
   static std::vector<void*> now;
   if (!ReadSet(light, now)) return;
@@ -172,6 +195,7 @@ static void LightStore(void* light, const LightKey& key) {
   if (it == g_lights.end()) {
     if (g_lights.size() >= 60000) g_lights.clear();
     g_lights.emplace(key, now); S.lightNew++;
+    if (WorldCache_WantsLights()) { NoteOrder(light, key, now); WorldCache_NewLight(); }
     return;
   }
   S.lightKnown++;                                       // verify: the original has just built the set again

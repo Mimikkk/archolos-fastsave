@@ -29,6 +29,7 @@
 HOOKSPACE(zFastSaveLoad_Opt, GetGameVersion() == Engine_G2A && ZFSL_Active());
 
 #include "Text.h"
+#include "WorldCache.h"
 #include <unordered_set>
 #include <emmintrin.h>
 #include <algorithm>
@@ -742,54 +743,44 @@ void __fastcall RayCacheDtor_h(void* self, void* edx) {
 // Not remembered: traces that also look for objects (no VOB_IGNORE), that depend on textures (POLY_IGNORE_TRANSP), or
 // that use a ray cache.
 // =====================================================================================================
-struct TraceKey {
-  void* tree; int flags; unsigned p[6];
-  bool operator==(const TraceKey& o) const { return memcmp(this, &o, sizeof(*this)) == 0; }
-};
-struct TraceHash { size_t operator()(const TraceKey& k) const { unsigned h = 2166136261u; for (unsigned i = 0; i < sizeof(k) / 4; i++) { h = (h ^ ((const unsigned*)&k)[i]) * 0x9E3779B1u; h ^= h >> 15; } return h; } };
-struct TraceResult { int hit; void* poly; unsigned at[3]; };
-static std::unordered_map<TraceKey, TraceResult, TraceHash> g_traces;
-static const size_t kMaxTraces = 200000;                // about 12 MB
 static const int kTrVobIgnore = 1 << 1, kTrIgnoreTransp = 1 << 8;
-
-static volatile bool g_tracesStale = false;
 
 void __fastcall DisposeTree_h(void*, void*);
 auto Hook_DisposeTree = HOOK(0x0052BCD0, &DisposeTree_h);
 void __fastcall DisposeTree_h(void* tree, void* edx) {
-  if (TreeHasPolygons(tree)) g_tracesStale = true;      // the remembered polygons are about to be freed
+  // the remembered polygons are about to be freed
+  if (TreeHasPolygons(tree)) WorldCache_Drop(tree);
   Hook_DisposeTree(tree, edx);
 }
 
 int __fastcall TreeTrace_h(void*, void*, const float*, const float*, int, float*, void**, void*);
 auto Hook_TreeTrace = HOOK(0x00532550, &TreeTrace_h);
 int __fastcall TreeTrace_h(void* tree, void* edx, const float* from, const float* to, int flags, float* at, void** poly, void* vobs) {
-  if (!InSession() || !g_optOn[OPT_GroundTrace] || !(flags & kTrVobIgnore) || (flags & kTrIgnoreTransp) || *(void**)0x008D7EBC || !IsMainThread() || !TreeHasPolygons(tree))
+  if (!InSession() || !g_optOn[OPT_GroundTrace] || !(flags & kTrVobIgnore) || (flags & kTrIgnoreTransp) || *(void**)0x008D7EBC || !IsMainThread() || !TreeHasPolygons(tree) || !WorldCache_Use(tree))
     return Hook_TreeTrace(tree, edx, from, to, flags, at, poly, vobs);
-  if (g_tracesStale) { g_tracesStale = false; g_traces.clear(); }
-  TraceKey k; k.tree = tree; k.flags = flags; memcpy(k.p, from, 12); memcpy(k.p + 3, to, 12);
-  auto it = g_traces.find(k);
-  if (it != g_traces.end() && g_optMode[OPT_GroundTrace] != 3) {
-    const TraceResult& r = it->second;
+  TraceSlot k; memcpy(k.p, from, 12); memcpy(k.p + 3, to, 12); k.flags = flags;
+  bool known;
+  TraceSlot* s = Trace_Find(k, &known);
+  if (known && g_optMode[OPT_GroundTrace] != 3) {
     if (vobs) AT(int, vobs, 8) = 0;
-    memcpy(at, r.at, 12); *poly = r.poly;
+    memcpy(at, s->at, 12); *poly = s->poly;
     S.traceHit++;
-    return r.hit;
+    return s->state == T_HIT;
   }
-  int hit = Hook_TreeTrace(tree, edx, from, to, flags, at, poly, vobs);
-  TraceResult r; r.hit = hit; r.poly = *poly; memcpy(r.at, at, 12);
-  if (it != g_traces.end()) {                           // verify: the real result is used and compared
+  const int hit = Hook_TreeTrace(tree, edx, from, to, flags, at, poly, vobs);
+  // never seen: any other answer than yes or no
+  if (hit != 0 && hit != 1) return hit;
+  k.state = hit ? T_HIT : T_MISS; k.poly = *poly; memcpy(k.at, at, 12);
+  if (known) {                                          // verify: the real result is used and compared
     S.traceHit++;
-    const TraceResult& o = it->second;
-    if (o.hit != r.hit || o.poly != r.poly || memcmp(o.at, r.at, 12) != 0) {
-      if (S.traceBad++ < 20) Diag::Log("!!! FastGroundTraces mismatch: flags %X from %.3f %.3f %.3f: hit %d poly %p, remembered hit %d poly %p", flags, from[0], from[1], from[2], r.hit, r.poly, o.hit, o.poly);
-      it->second = r;
+    if (memcmp(s, &k, sizeof(k)) != 0) {
+      if (S.traceBad++ < 20) Diag::Log("!!! FastGroundTraces mismatch: flags %X from %.3f %.3f %.3f: hit %d poly %p, remembered hit %d poly %p", flags, from[0], from[1], from[2], hit, k.poly, s->state == T_HIT, s->poly);
+      *s = k;
     }
     return hit;
   }
   S.traceMiss++;
-  if (g_traces.size() >= kMaxTraces) g_traces.clear();
-  g_traces.emplace(k, r);
+  Trace_Add(s, k);
   return hit;
 }
 
@@ -874,6 +865,7 @@ void Opt_SessionEnd() {
   WFlushAll();
   g_sm.clear();
   SaveOpts_SessionEnd();
+  WorldCache_SessionEnd();
   LoadCopy_SessionEnd();
   Heap_SessionEnd();
 }
@@ -892,6 +884,7 @@ void Opt_WriteStats(FILE* f) {
   LoadCopy_WriteStats(f);
   TextOpts_WriteStats(f);
   fprintf(f, "     list removals: fast=%ld BAD=%ld\n", S.listFast, S.listBad);
+  if (S.cacheTraces) fprintf(f, "     read from the world cache file: %ld ground traces, %ld lights\n", S.cacheTraces, S.cacheLights);
 }
 
 } // namespace Gothic_II_Addon

@@ -55,6 +55,7 @@ namespace Gothic_II_Addon {
     long skips, skippedKB, skipBad;                  // blocks of text archives that were left out
     long classFast, classBad, symbolFast, symbolBad; // classes and script symbols found by name
     long listFast, listBad;                          // items that were in no world list
+    long cacheTraces, cacheLights;                   // answers about the static world read from a file
     long faults;                                     // engine errors reported during the session
   };
   extern Stats S;
@@ -124,6 +125,9 @@ namespace Gothic_II_Addon {
   void Stutter_OnFrame(int sessions);
   void Stutter_LogTotals();
   void SoundCache_OnFrame();
+
+  // WorldCache.cpp, see also WorldCache.h
+  extern bool g_worldCacheFile;
 
   // TextOpts.cpp
   void TextOpts_WriteStats(FILE* f);
