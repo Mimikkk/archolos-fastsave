@@ -3,7 +3,7 @@
 // A quick load allocates and frees 10 million small blocks (nearly all strings), a load from the menu 20 million. Gothic2.exe,
 // SHW32, vdfs32g and most plugins get them from malloc() in MSVCR100.dll, which passes every call on to the Windows heap.
 //
-// While a load / save / level change runs, requests of up to 255 bytes on the main thread are served from here. Everything
+// While a load / save / level change runs, requests of up to 1023 bytes on the main thread are served from here. Everything
 // else goes to the original functions. Blocks may be freed at any time and by any thread: free(), realloc(), _msize() and
 // _expand() look up in a table whether the address is ours.
 //
@@ -27,7 +27,7 @@ HOOKSPACE(zFastSaveLoad_Heap, GetGameVersion() == Engine_G2A && ZFSL_Active());
 namespace Gothic_II_Addon {
 
 // Plain data only: blocks are still freed while the process exits, after the destructors of this DLL have run.
-static const int kClasses = 16;                         // class c: blocks of (c + 1) * 16 bytes for requests of 16c .. 16c + 15
+static const int kClasses = 64;                         // class c: blocks of (c + 1) * 16 bytes for requests of 16c .. 16c + 15
 static const unsigned kSpan = 0x10000, kChunk = 0x100000;
 static unsigned char g_owner[0x10000];                  // for every 64 KB of address space: class + 1, 0 = not ours
 struct Pool { char** free; int top, cap; char* next, * end; };

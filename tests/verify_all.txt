@@ -23,6 +23,7 @@ opt FastSkip 3
 opt FastClassLookup 3
 opt FastSymbolLookup 3
 opt FastListRemove 3
+opt FastUpper 3
 load 17
 wait 60
 load 17

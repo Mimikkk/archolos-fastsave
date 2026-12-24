@@ -3,6 +3,7 @@
 //  FastSkip          zCArchiverGeneric::SkipChunk      reads 72 MB of text line by line only to find the end of a block
 //  FastClassLookup   zCArchiverGeneric::GetClassDefByString   takes "oCItem:zCVob" apart and searches the class, per object
 //  FastSymbolLookup  zCPar_SymbolTable::GetIndex       binary search through all script symbols, comparing names
+//  FastUpper         zSTRING::Upper                  one call of the C library per character
 //  SetText, FindSpecial: used by FastLineRead and FastBufferRead
 //
 // Same rules as in Optimizations.cpp: identical results, one switch each, mode 3 compares with the original.
@@ -162,6 +163,43 @@ void __fastcall SkipChunk_h(void* arc, int forget) {
 }
 
 // =====================================================================================================
+// FastUpper - zSTRING::Upper (0x0046AB00, __thiscall)
+// For text in memory of its own that is plain ASCII, 16 characters at a time. Other letters depend on the code page: original.
+// =====================================================================================================
+static bool UpperAscii(char* p, unsigned n) {
+  unsigned i = 0;
+  for (; i + 16 <= n; i += 16) if (_mm_movemask_epi8(_mm_loadu_si128((const __m128i*)(p + i)))) return false;
+  for (; i < n; i++) if (p[i] & 0x80) return false;
+  const __m128i before = _mm_set1_epi8('a' - 1), behind = _mm_set1_epi8('z' + 1), bit = _mm_set1_epi8(0x20);
+  for (i = 0; i + 16 <= n; i += 16) {
+    __m128i v = _mm_loadu_si128((const __m128i*)(p + i));
+    const __m128i lower = _mm_and_si128(_mm_cmpgt_epi8(v, before), _mm_cmplt_epi8(v, behind));
+    _mm_storeu_si128((__m128i*)(p + i), _mm_sub_epi8(v, _mm_and_si128(lower, bit)));
+  }
+  for (; i < n; i++) if (p[i] >= 'a' && p[i] <= 'z') p[i] -= 0x20;
+  return true;
+}
+
+void* __fastcall Upper_h(void*, void*);
+auto Hook_Upper = HOOK(0x0046AB00, &Upper_h);
+void* __fastcall Upper_h(void* z, void* edx) {
+  char* p = AT(char*, z, 8);
+  const unsigned n = ZLength(z);
+  // the byte before the text: 0 or FF = this string is the only owner
+  if (!g_optOn[OPT_Upper] || !n || !p || (p[-1] != 0 && p[-1] != (char)0xFF)) return Hook_Upper(z, edx);
+  if (g_optMode[OPT_Upper] == 3 && IsMainThread()) {
+    std::string mine(p, n);
+    const bool ascii = UpperAscii(&mine[0], n);
+    void* r = Hook_Upper(z, edx);
+    if (ascii && (ZLength(z) != n || memcmp(ZText(z), mine.data(), n) != 0) && S.upperBad++ < 20) Diag::Log("!!! FastUpper: '%s'", mine.c_str());
+    return r;
+  }
+  if (!UpperAscii(p, n)) return Hook_Upper(z, edx);
+  p[-1] = (char)0xFF;
+  return z;
+}
+
+// =====================================================================================================
 // a small table from a text to a value
 // =====================================================================================================
 static unsigned HashText(const char* s, unsigned n) {
@@ -203,7 +241,7 @@ void* __fastcall ClassByString_h(void* arc, void* name) {
 //   table: +08 symbols, +10 count; symbol: +00 name
 // =====================================================================================================
 struct SymbolEntry { void* table; unsigned hash; int index; };
-static SymbolEntry g_symbols[8192];
+static SymbolEntry g_symbols[32768];
 static void** const kCurrentTable = (void**)0x00AB6428;
 
 int __fastcall SymbolIndex_h(void*, void*, void*);
@@ -212,7 +250,7 @@ int __fastcall SymbolIndex_h(void* table, void* edx, void* name) {
   if (!g_optOn[OPT_SymbolLookup] || !IsMainThread()) return Hook_SymbolIndex(table, edx, name);
   const char* s = ZText(name);
   const unsigned n = ZLength(name), h = HashText(s, n);
-  SymbolEntry& e = g_symbols[h & 8191];
+  SymbolEntry& e = g_symbols[h & 32767];
   if (e.table == table && e.hash == h && (unsigned)e.index < AT(unsigned, table, 0x10)) {
     const void* sym = AT(void**, table, 8)[e.index];
     if (sym && ZLength(sym) == n && memcmp(ZText(sym), s, n) == 0) {
@@ -231,8 +269,8 @@ int __fastcall SymbolIndex_h(void* table, void* edx, void* name) {
 
 // =====================================================================================================
 void TextOpts_WriteStats(FILE* f) {
-  fprintf(f, "     blocks left out: %ld (%ld KB) BAD=%ld  class lookups: fast=%ld BAD=%ld  symbol lookups: fast=%ld BAD=%ld\n",
-          S.skips, S.skippedKB, S.skipBad, S.classFast, S.classBad, S.symbolFast, S.symbolBad);
+  fprintf(f, "     blocks left out: %ld (%ld KB) BAD=%ld  class lookups: fast=%ld BAD=%ld  symbol lookups: fast=%ld BAD=%ld  upper case BAD=%ld\n",
+          S.skips, S.skippedKB, S.skipBad, S.classFast, S.classBad, S.symbolFast, S.symbolBad, S.upperBad);
 }
 
 } // namespace Gothic_II_Addon

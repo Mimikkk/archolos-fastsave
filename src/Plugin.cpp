@@ -40,13 +40,13 @@ const char* const g_optKeys[OPT_COUNT] = { "KeepResources", "KeepResourcesOnChan
                                             "FastZoneSort", "FastBufferRead", "FastVarReset", "FastAniSearch", "FastWords", "FastNpcDelete", "FastRoutines",
                                             "FastBufferWrite", "FastLogSave", "FastNameCompare", "FastMeshLookup", "FastSaveCopy", "FastFireSave", "BackgroundSave",
                                             "FastLoadCopy", "FastMonitorLookup", "FastNearestWaypoint",
-                                            "FastSkip", "FastClassLookup", "FastSymbolLookup", "FastListRemove" };
-const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpqkaui";
+                                            "FastSkip", "FastClassLookup", "FastSymbolLookup", "FastListRemove", "FastUpper" };
+const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpqkauio";
 // Off by default: KeepResources (about 1 % faster F12, within the noise, for 13,800 held references), KeepResourcesOnChangeLevel
 // (no gain, more memory), FastWaypoints (KmLib.dll answers these lookups before us), FastFileWrite (3 writes per save).
 static const int g_optDefault[OPT_COUNT] = { 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                                             1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                                            1, 1, 1, 1 };
+                                            1, 1, 1, 1, 1 };
 int g_optMode[OPT_COUNT] = {};
 static int g_profLevel = 0;              // 0 = off, 1 = sampling profiler + per-vob call tree entries
 static int g_keepMinFreeMB = 1200;       // KeepResources is skipped when less address space than this is free
