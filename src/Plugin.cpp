@@ -276,7 +276,7 @@ void __cdecl ObjectDeleted_h(zCObject*, zCClassDef*);
 auto Hook_ObjectDeleted = HOOK(0x005AAFD0, &ObjectDeleted_h);
 void __cdecl ObjectDeleted_h(zCObject* o, zCClassDef* d) {
   if (g_keeping) g_keptObjs.erase(o);
-  Keep_Forget(o);
+  Keep_Forget(o, d);
   Hook_ObjectDeleted(o, d);
 }
 

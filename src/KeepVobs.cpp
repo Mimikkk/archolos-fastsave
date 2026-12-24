@@ -12,6 +12,9 @@
 //   adding it to the world            AddChild_h: only the place in the object tree and in the list of names is new
 //   after the world has been read     Purge: kept objects that the save does not contain are deleted
 //
+// Items are always created again. Their scripts look at the state of the game: the same food heals 15 points after a load from the
+// main menu and none after a reload in a game with the hard settings.
+//
 // Mode 3 creates every object as before and compares it with the one that would have been kept.
 //
 // Data of an object in a binary archive:
@@ -40,12 +43,14 @@ namespace Gothic_II_Addon {
 #define HOOK(addr, fn) (Diag::NoteHook(addr), Union::CreateHook(reinterpret_cast<void*>(addr), fn, Union::HookType::Hook_Detours))
 #define AT(T, p, off) (*(T*)((char*)(p) + (off)))
 
-static bool Active() { return g_optOn[OPT_KeepObjects] && SessionKind() == K_LOAD && IsMainThread(); }
+// Notes are also taken while mode 2 has switched the option off: the next load needs them.
+static bool Active() { return g_optMode[OPT_KeepObjects] && SessionKind() == K_LOAD && IsMainThread(); }
 
 // ---------------------------------------------------------------- classes
 // name in the archive, class, size of the object
 struct KeepClass { const char* name; unsigned length; zCClassDef* def; unsigned size; };
 static KeepClass g_classes[3] = { { "zCVob", 5, nullptr, 0 }, { "zCVobSpot:zCVob", 15, nullptr, 0 }, { "zCVobLight:zCVob", 16, nullptr, 0 } };
+static const KeepClass* const kLight = &g_classes[2];
 static zCClassDef* const kMesh = (zCClassDef*)0x00982B48;
 
 static zCClassDef* ClassOf(void* o) { return ((zCClassDef*(__thiscall*)(void*))(*(void***)o)[0])(o); }
@@ -98,7 +103,7 @@ static uint64_t Fingerprint(const void* vob, const KeepClass& c, bool twin = fal
   range(0x118, 0x120);
   // a light changes its color while it is animated: +140 color, +158 position in the animation
   // +120 and +12C are its lists of ranges and colors { array, alloc, count }
-  if (&c == &g_classes[2]) {
+  if (&c == kLight) {
     for (unsigned list : { 0x120u, 0x12Cu }) {
       if (!twin) h = Mix(h, AT(const unsigned, vob, list));
       const unsigned n = AT(const unsigned, vob, list + 8);
@@ -111,7 +116,7 @@ static uint64_t Fingerprint(const void* vob, const KeepClass& c, bool twin = fal
   return h;
 }
 
-// Things that a kept object must not have: +04 references, +C0 AI, +C4 own matrix, +E0 rigid body, +FC event manager
+// Things that a kept object must not have: +04 references, +C0 AI, +C4 own matrix, +FC event manager, +E0 rigid body
 static bool Simple(const void* vob) {
   if (AT(int, vob, 4) != 1 || AT(void*, vob, 0xC0) || AT(void*, vob, 0xC4) || AT(void*, vob, 0xE0) || AT(void*, vob, 0xFC)) return false;
   void* visual = AT(void*, vob, 0xC8);
@@ -130,7 +135,7 @@ static bool ReadChunk(void* arc, Chunk& c) {
   c.start = p;
   c.size = *(const unsigned*)p;
   c.number = *(const unsigned*)(p + 6);
-  if (c.size < 0x60 || c.size > 4096 || p[10] != '%' || p[11] || memcmp(p + 12, "zCVob", 5) != 0) return false;
+  if (c.size < 0x60 || c.size > 4096 || p[10] != '%' || p[11] || p[12] != 'z') return false;
   c.cls = nullptr;
   for (const KeepClass& k : g_classes) if (memcmp(p + 12, k.name, k.length + 1) == 0) c.cls = &k;
   if (!c.cls) return false;
@@ -162,7 +167,10 @@ static void* g_world = nullptr;
 static void* g_given = nullptr;                          // the kept object that ReadObject_h has just returned
 static std::unordered_map<void*, void*> g_twins;         // mode 3: new object -> the one that would have been kept
 
-void Keep_Forget(void* o) { if (!g_known.empty() && IsMainThread()) g_known.erase(o); }
+void Keep_Forget(void* o, void* cls) {
+  if (g_known.empty() || !IsMainThread()) return;
+  for (const KeepClass& c : g_classes) if (c.def == cls) { g_known.erase(o); return; }
+}
 
 // tree node: +00 parent, +04 first child, +08 next, +0C previous, +10 object
 static void Unlink(char* n) {
@@ -202,7 +210,7 @@ static void CollectBelow(char* parent, void* world) {
 // The world stays, only its objects are about to be deleted
 void Keep_Collect(void* world) {
   Keep_Purge();
-  if (!Active() || g_known.empty() || !FindClasses() || !ogame || ogame->GetGameWorld() != world || !TreeHasPolygons((char*)world + 0x1AC)) return;
+  if (!Active() || !g_optOn[OPT_KeepObjects] || g_known.empty() || !FindClasses() || !ogame || ogame->GetGameWorld() != world || !TreeHasPolygons((char*)world + 0x1AC)) return;
   g_world = world;
   g_pool.reserve(g_known.size());
   // +24 root of the object tree
@@ -224,36 +232,66 @@ void Keep_Purge() {
   g_pool.clear();
 }
 
+// The fast way for a kept object without children: what zCWorld::UnarcTraverseVobs, ReadObject and AddVobAsChild do for it.
+// Behind the data of an object is the number of its children.
+//   009A4370 objects so far; 009A4390 { array, alloc, count } the objects of this load, for PostLoad, which is empty for them
+void __fastcall Traverse_h(void*, void*, void*);
+auto Hook_Traverse = HOOK(0x00626570, &Traverse_h);
+
+static void* Take(void* arc, const Chunk& c, int refs) {
+  auto it = g_pool.find(c.hash);
+  if (it == g_pool.end()) return nullptr;
+  void** list = AT(void**, arc, 0x50);
+  const unsigned count = AT(unsigned, arc, 0x58);
+  void* vob = it->second, * visual = AT(void*, vob, 0xC8);
+  if (ClassOf(vob) != c.cls->def || c.number >= count || list[c.number] || (c.newVisual && (!visual || c.visualNumber >= count || list[c.visualNumber]))) return nullptr;
+  g_pool.erase(it);
+  // like in the original, the list of objects holds a reference
+  list[c.number] = vob;
+  AT(int, vob, 4) += refs;
+  if (c.newVisual) { list[c.visualNumber] = visual; AT(int, visual, 4)++; }
+  void* buf = AT(void*, arc, 0x30);
+  AT(unsigned, buf, 0xC) += c.size;
+  AT(unsigned, buf, 0x10) = AT(unsigned, buf, 0xC) * 8;
+  S.kept++;
+  return vob;
+}
+
+void __fastcall Traverse_h(void* world, void* arc, void* parent) {
+  Chunk c;
+  // every eighth object moves the loading bar: that is left to the original
+  if (parent && !g_pool.empty() && (*(int*)0x009A4370 & 7) && world == g_world && Active() && g_optMode[OPT_KeepObjects] != 3 &&
+      ReadChunk(arc, c) && *(const int*)(c.start + c.size) == 0) {
+    if (void* vob = Take(arc, c, 1)) {
+      ++*(int*)0x009A4370;
+      void* buf = AT(void*, arc, 0x30);
+      AT(unsigned, buf, 0xC) += 4;
+      AT(unsigned, buf, 0x10) = AT(unsigned, buf, 0xC) * 8;
+      Link(AT(char*, vob, 0x24), (char*)parent);
+      NameIn(world, vob);
+      return;
+    }
+  }
+  Hook_Traverse(world, arc, parent);
+}
+
 void* __fastcall ReadObject_h(void*, void*);
 auto Hook_ReadObject = HOOK(0x00526DF0, &ReadObject_h);
 void* __fastcall ReadObject_h(void* arc, void* object) {
   // only the objects of the tree, read by zCWorld::UnarcTraverseVobs
   Chunk c;
   if (object || _ReturnAddress() != (void*)0x006266B0 || !Active() || !FindClasses() || !ReadChunk(arc, c)) return Hook_ReadObject(arc, object);
-  void** list = AT(void**, arc, 0x50);
-  const unsigned count = AT(unsigned, arc, 0x58);
-  auto it = g_pool.find(c.hash);
-  if (it != g_pool.end()) {
-    void* vob = it->second, * visual = AT(void*, vob, 0xC8);
-    bool ok = KeepClassOf(vob) == c.cls && c.number < count && !list[c.number] && (!c.newVisual || (visual && c.visualNumber < count && !list[c.visualNumber]));
-    if (ok && g_optMode[OPT_KeepObjects] != 3) {
+  if (g_optMode[OPT_KeepObjects] != 3) {
+    // one reference for the list of objects and one for the caller
+    if (void* vob = Take(arc, c, 2)) return g_given = vob;
+  } else {
+    auto it = g_pool.find(c.hash);
+    if (it != g_pool.end()) {
+      void* old = it->second, * made = Hook_ReadObject(arc, object);
       g_pool.erase(it);
-      // like the original: the list of objects holds a reference, and the caller gets one
-      list[c.number] = vob;
-      AT(int, vob, 4) += 2;
-      if (c.newVisual) { list[c.visualNumber] = visual; AT(int, visual, 4)++; }
-      void* buf = AT(void*, arc, 0x30);
-      AT(unsigned, buf, 0xC) += c.size;
-      AT(unsigned, buf, 0x10) = AT(unsigned, buf, 0xC) * 8;
-      g_given = vob;
-      S.kept++;
-      return vob;
-    }
-    if (ok) {
-      void* made = Hook_ReadObject(arc, object);
-      if (made) { g_known[made] = { c.hash, 0 }; g_new.push_back(made); g_twins[made] = vob; }
-      g_pool.erase(it);
-      g_pool.emplace(~c.hash, vob);
+      // under another number, so that no other object finds it
+      g_pool.emplace(~c.hash, old);
+      if (made) { g_known[made] = { c.hash, 0 }; g_new.push_back(made); g_twins[made] = old; }
       return made;
     }
   }

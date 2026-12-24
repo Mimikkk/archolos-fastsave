@@ -134,7 +134,7 @@ namespace Gothic_II_Addon {
   // KeepVobs.cpp
   void Keep_Collect(void* world);          // before DisposeVobs
   void Keep_Purge();
-  void Keep_Forget(void* object);          // an object is deleted
+  void Keep_Forget(void* object, void* classDef);          // an object is deleted
   void Keep_SessionEnd();
   void Keep_WorldGone();
   void Keep_WriteStats(FILE* f);
