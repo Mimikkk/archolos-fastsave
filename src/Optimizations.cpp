@@ -859,12 +859,14 @@ void __fastcall RemoveFromLists_h(void* world, void* vob) {
 }
 
 // =====================================================================================================
-void Opt_SessionBegin() { S = Stats{}; ListNotes_Clear(); WorldOpts_SessionBegin(); LoopOpts_SessionBegin(); NpcOpts_SessionBegin(); SaveOpts_SessionBegin(); LoadCopy_SessionBegin(); Heap_SessionBegin(); }
+void Opt_SessionBegin() { S = Stats{}; ItemScripts_Forget(); ListNotes_Clear(); WorldOpts_SessionBegin(); LoopOpts_SessionBegin(); NpcOpts_SessionBegin(); SaveOpts_SessionBegin(); LoadCopy_SessionBegin(); Heap_SessionBegin(); ScriptHooks_On(); }
 
 void Opt_SessionEnd() {
+  ScriptHooks_Off();
   WFlushAll();
   g_sm.clear();
   Keep_SessionEnd();
+  ItemScripts_Forget();
   SaveOpts_SessionEnd();
   WorldCache_SessionEnd();
   LoadCopy_SessionEnd();
@@ -881,6 +883,8 @@ void Opt_WriteStats(FILE* f) {
           S.rayFast, S.traceHit, S.traceMiss, S.traceBad, S.invFast, S.invSlow, S.invBad);
   WorldOpts_WriteStats(f);
   LoopOpts_WriteStats(f);
+  ItemScripts_WriteStats(f);
+  ScriptHooks_WriteStats(f);
   NpcOpts_WriteStats(f);
   SaveOpts_WriteStats(f);
   LoadCopy_WriteStats(f);

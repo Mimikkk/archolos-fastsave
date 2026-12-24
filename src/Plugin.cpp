@@ -17,7 +17,7 @@
 #include "Common.h"
 #include "Diag.h"
 
-#define ZFSL_VERSION "1.4.0-g2a (" __DATE__ " " __TIME__ ")"
+#define ZFSL_VERSION "1.5.0-dev-g2a (" __DATE__ " " __TIME__ ")"
 
 HOOKSPACE(zFastSaveLoad_Main, GetGameVersion() == Engine_G2A && ZFSL_Active());
 
@@ -40,13 +40,13 @@ const char* const g_optKeys[OPT_COUNT] = { "KeepResources", "KeepResourcesOnChan
                                             "FastZoneSort", "FastBufferRead", "FastVarReset", "FastAniSearch", "FastWords", "FastNpcDelete", "FastRoutines",
                                             "FastBufferWrite", "FastLogSave", "FastNameCompare", "FastMeshLookup", "FastSaveCopy", "FastFireSave", "BackgroundSave",
                                             "FastLoadCopy", "FastMonitorLookup", "FastNearestWaypoint",
-                                            "FastSkip", "FastClassLookup", "FastSymbolLookup", "FastListRemove", "FastUpper", "FastKeepObjects", "FastFirstPicture", "FastConcat" };
-const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpqkauiovhj";
+                                            "FastSkip", "FastClassLookup", "FastSymbolLookup", "FastListRemove", "FastUpper", "FastKeepObjects", "FastFirstPicture", "FastConcat", "FastItemScripts", "FastScriptHooks" };
+const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpqkauiovhjrt";
 // Off by default: KeepResources (about 1 % faster F12, within the noise, for 13,800 held references), KeepResourcesOnChangeLevel
 // (no gain, more memory), FastWaypoints (KmLib.dll answers these lookups before us), FastFileWrite (3 writes per save).
 static const int g_optDefault[OPT_COUNT] = { 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                                             1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                                            1, 1, 1, 1, 1, 1, 1, 1 };
+                                            1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 int g_optMode[OPT_COUNT] = {};
 static int g_profLevel = 0;              // 0 = off, 1 = sampling profiler + per-vob call tree entries
 static int g_keepMinFreeMB = 1200;       // KeepResources is skipped when less address space than this is free
@@ -453,7 +453,21 @@ TREE_V0(0x00439670, ClearCurrent, "oCSavegameManager::ClearCurrent")
 TREE_V1(0x004370F0, UpdateThumbPic, "oCSavegameInfo::UpdateThumbPic", void*)
 TREE_V0(0x00663640, LogArchive, "oCLogManager::Archive")
 TREE_I1(0x00796C40, SaveGlobalVars, "zCParser::SaveGlobalVars", void*)
-TREE_I1(0x00797170, LoadGlobalVars, "zCParser::LoadGlobalVars", void*)
+// the scripts of the world look at their hooks: they have to find them as they left them
+void __fastcall ScriptInit_h(void*, void*);
+auto Hook_ScriptInit = HOOK(0x006C1F60, &ScriptInit_h);
+void __fastcall ScriptInit_h(void* self, void* edx) { ScriptHooks_Off(); TreeScope s("oCGame::CallScriptInit"); Hook_ScriptInit(self, edx); }
+void __fastcall ScriptStartup_h(void*, void*);
+auto Hook_ScriptStartup = HOOK(0x006C1C70, &ScriptStartup_h);
+void __fastcall ScriptStartup_h(void* self, void* edx) { ScriptHooks_Off(); TreeScope s("oCGame::CallScriptStartup"); Hook_ScriptStartup(self, edx); }
+int __fastcall LoadGlobalVars_h(void*, void*, void*);
+auto Hook_LoadGlobalVars = HOOK(0x00797170, &LoadGlobalVars_h);
+int __fastcall LoadGlobalVars_h(void* self, void* edx, void* file) {
+  TreeScope s("zCParser::LoadGlobalVars");
+  const int result = Hook_LoadGlobalVars(self, edx, file);
+  ItemScripts_Forget();
+  return result;
+}
 TREE_V1(0x00703240, InfoUnarchiveT, "oCInfoManager::Unarchive (dialog list)", void*)
 
 void* __fastcall InfoCtorT_h(void*, void*, void*);

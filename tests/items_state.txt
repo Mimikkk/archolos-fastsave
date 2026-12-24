@@ -1,0 +1,24 @@
+# is a loaded world the same with FastItemScripts and FastScriptHooks? load + save in one frame, off (10, 11), on (12, 13)
+load 17
+wait 100
+opt FastItemScripts 0
+opt FastScriptHooks 0
+load 17
+rawsave 10
+wait 60
+opt FastItemScripts 0
+opt FastScriptHooks 0
+load 17
+rawsave 11
+wait 60
+opt FastItemScripts 1
+opt FastScriptHooks 1
+load 17
+rawsave 12
+wait 60
+opt FastItemScripts 1
+opt FastScriptHooks 1
+load 17
+rawsave 13
+wait 60
+quit

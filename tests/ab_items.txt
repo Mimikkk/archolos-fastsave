@@ -1,0 +1,45 @@
+# F12 with FastItemScripts off / on alternately
+opt FastItemScripts 2
+load 17
+wait 60
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+quit
