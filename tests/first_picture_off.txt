@@ -1,0 +1,15 @@
+# the sign instead of the loading screen: menu load, F12, level change, a save right after a load
+opt FastFirstPicture 0
+load 17
+wait 200
+load 17
+wait 120
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 120
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 120
+save 14
+wait 60
+load 14
+wait 120
+quit

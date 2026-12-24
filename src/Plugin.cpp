@@ -40,13 +40,13 @@ const char* const g_optKeys[OPT_COUNT] = { "KeepResources", "KeepResourcesOnChan
                                             "FastZoneSort", "FastBufferRead", "FastVarReset", "FastAniSearch", "FastWords", "FastNpcDelete", "FastRoutines",
                                             "FastBufferWrite", "FastLogSave", "FastNameCompare", "FastMeshLookup", "FastSaveCopy", "FastFireSave", "BackgroundSave",
                                             "FastLoadCopy", "FastMonitorLookup", "FastNearestWaypoint",
-                                            "FastSkip", "FastClassLookup", "FastSymbolLookup", "FastListRemove", "FastUpper", "FastKeepObjects" };
-const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpqkauiov";
+                                            "FastSkip", "FastClassLookup", "FastSymbolLookup", "FastListRemove", "FastUpper", "FastKeepObjects", "FastFirstPicture", "FastConcat" };
+const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpqkauiovhj";
 // Off by default: KeepResources (about 1 % faster F12, within the noise, for 13,800 held references), KeepResourcesOnChangeLevel
 // (no gain, more memory), FastWaypoints (KmLib.dll answers these lookups before us), FastFileWrite (3 writes per save).
 static const int g_optDefault[OPT_COUNT] = { 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                                             1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                                            1, 1, 1, 1, 1, 1 };
+                                            1, 1, 1, 1, 1, 1, 1, 1 };
 int g_optMode[OPT_COUNT] = {};
 static int g_profLevel = 0;              // 0 = off, 1 = sampling profiler + per-vob call tree entries
 static int g_keepMinFreeMB = 1200;       // KeepResources is skipped when less address space than this is free
@@ -170,10 +170,15 @@ static bool SessionBegin(Kind kind, int slot, const char* what) {
   return true;
 }
 
+static long long g_loadedAt = 0;
+static int g_loadSign = 0;         // 0 = not asked in this session, 1 = the sign is shown, 2 = the normal loading screen
 static void SessionEnd() {
+  if (g_loadSign == 1) LoadNotice_End();
+  g_loadSign = 0;
   long long total = Now() - g_sessionStart;
   Opt_SessionEnd();                        // flushes pending writes, so it belongs to the measured time
   g_lastSessionMs = Ms(Now() - g_sessionStart);
+  if (g_kind != K_SAVE) g_loadedAt = Now();
   g_row.mcycles = (double)(Cycles() - g_sessionCycles) / 1e6;
   g_kind = K_NONE; g_sessionCount++;
   if (g_profLevel) Sampler::End((g_sessionName + "_" + g_row.opts).c_str());
@@ -396,7 +401,13 @@ void __fastcall OpenSavescreen_h(void* self, void* edx, bool a) { if (InClone())
 void __fastcall CloseSavescreen_h(void*, void*);
 auto Hook_CloseSavescreen = HOOK(0x006C2630, &CloseSavescreen_h);
 void __fastcall CloseSavescreen_h(void* self, void* edx) { if (InClone()) return; TreeScope s("oCGame::CloseSavescreen"); Hook_CloseSavescreen(self, edx); }
-TREE_V0(0x006C2BD0, CloseLoadscreen, "oCGame::CloseLoadscreen")
+void __fastcall CloseLoadscreen_h(void*, void*);
+auto Hook_CloseLoadscreen = HOOK(0x006C2BD0, &CloseLoadscreen_h);
+void __fastcall CloseLoadscreen_h(void* self, void* edx) {
+  if (g_loadSign == 1 && InSession()) return;
+  TreeScope s("oCGame::CloseLoadscreen");
+  Hook_CloseLoadscreen(self, edx);
+}
 static int g_disposingWorld = 0;
 #define TREE_WORLD(addr, NAME, label) \
   void __fastcall NAME##_h(void*, void*); auto Hook_##NAME = HOOK(addr, &NAME##_h); \
@@ -451,7 +462,16 @@ void __fastcall SetAndWrite_h(void* self, void* edx, int slot, void* info) { Tre
 
 void __fastcall OpenLoadscreen_h(void*, void*, bool, zStrByVal);
 auto Hook_OpenLoadscreen = HOOK(0x006C2690, &OpenLoadscreen_h);
-void __fastcall OpenLoadscreen_h(void* self, void* edx, bool b, zStrByVal s) { TreeScope sc("oCGame::OpenLoadscreen"); Hook_OpenLoadscreen(self, edx, b, s); }
+void __fastcall OpenLoadscreen_h(void* self, void* edx, bool b, zStrByVal s) {
+  if (!g_loadSign && InSession()) g_loadSign = LoadNotice_Begin() ? 1 : 2;
+  if (g_loadSign == 1 && InSession()) {
+    // the called function owns its argument
+    ((void(__thiscall*)(void*))0x00401160)(&s);
+    return;
+  }
+  TreeScope sc("oCGame::OpenLoadscreen");
+  Hook_OpenLoadscreen(self, edx, b, s);
+}
 
 void __fastcall oSaveWorld_h(void*, void*, const zSTRING&, int, int, int);
 auto Hook_oSaveWorld = HOOK(0x006C4EF0, &oSaveWorld_h);
@@ -511,6 +531,22 @@ int __fastcall Report_h(void* self, void* edx, int type, int id, const zSTRING& 
 // ================================================================ frames
 void __fastcall Render_h(void*, void*);
 auto Hook_Render = HOOK(0x006C86A0, &Render_h);
+// After every load the game calculates the world for half a second (2.5 seconds without the patch of Archolos) and shows nothing:
+// oCGame::Render counts the time of its frames until it is over. FastFirstPicture keeps the first steps, in which NPCs near the
+// player are put into the world, and leaves out the waiting.
+//   game: +144 still waiting, +148 time so far in ms (float)
+static const int kWarmUpSteps = 1;
+static bool WarmUp(void* self, void* edx) {
+  int& waiting = *(int*)((char*)self + 0x144);
+  if (!waiting || !g_optOn[OPT_FirstPicture]) return false;
+  for (int i = 0; i < kWarmUpSteps && waiting; i++) Hook_Render(self, edx);
+  if (waiting) {
+    *(float*)((char*)self + 0x148) = 10000.0f;
+    Hook_Render(self, edx);
+  }
+  return true;
+}
+
 void __fastcall Render_h(void* self, void* edx) {
   EnsureConfigured();
   Diag::LateInit();
@@ -521,6 +557,11 @@ void __fastcall Render_h(void* self, void* edx) {
   SaveNotice_OnFrame();
   BackgroundSave_OnFrame();
   if (!g_row.open || g_kind != K_NONE) { Hook_Render(self, edx); return; }
+  WarmUp(self, edx);
+  if (g_loadedAt && !*(int*)((char*)self + 0x144)) {
+    Diag::Log("first picture %.0f ms after the end of the load, %.0f ms after its beginning", Ms(Now() - g_loadedAt), Ms(Now() - g_loadedAt) + g_lastSessionMs);
+    g_loadedAt = 0;
+  }
   // frames after a load: the first one contains the engine's fixed precache wait, later ones show lazy loading
   int before = g_sessionCount;
   long long t0 = Now();
@@ -565,6 +606,7 @@ static void EnsureConfigured() {
     g_stutterMs = ini("StutterLogMs", 0);
     g_saveNotice = ini("SaveNotice", 1) != 0;
     g_worldCacheFile = ini("WorldCacheFile", 1) != 0;
+    g_loadNotice = ini("LoadNotice", 1) != 0;
     g_soundCacheMB = ini("SoundCacheMB", 100);
     g_soundCacheMs = ini("SoundCacheMs", 600000);
     g_fixSkyCrash = ini("FixSkyCrash", 1) != 0;

@@ -4,6 +4,7 @@
 //  FastClassLookup   zCArchiverGeneric::GetClassDefByString   takes "oCItem:zCVob" apart and searches the class, per object
 //  FastSymbolLookup  zCPar_SymbolTable::GetIndex       binary search through all script symbols, comparing names
 //  FastUpper         zSTRING::Upper                  one call of the C library per character
+//  FastConcat        operator+ of zSTRING            copies the first text, asks for more memory and copies again
 //  SetText, FindSpecial: used by FastLineRead and FastBufferRead
 //
 // Same rules as in Optimizations.cpp: identical results, one switch each, mode 3 compares with the original.
@@ -200,6 +201,61 @@ void* __fastcall Upper_h(void* z, void* edx) {
 }
 
 // =====================================================================================================
+// FastConcat - operator+ (0x004045C0 two zSTRINGs, 0x00404710 text + zSTRING, 0x00404880 zSTRING + text; all __cdecl)
+// Names of animations, objects and files are put together all the time. Here the memory for the result is requested once, with the
+// size that the original chooses in the end: length | 31, plus a counter of owners in front and a NUL behind.
+// =====================================================================================================
+static void* Concat(void* r, const char* a, unsigned na, const char* b, unsigned nb) {
+  const unsigned n = na + nb;
+  AT(unsigned, r, 0) = 0x0082E6F0;
+  AT(unsigned, r, 4) = 0;
+  if (!n) { AT(char*, r, 8) = nullptr; AT(unsigned, r, 0xC) = AT(unsigned, r, 0x10) = 0; return r; }
+  const unsigned room = n | 31;
+  // the engine's operator new: the engine will free it
+  char* p = ((char*(__cdecl*)(unsigned))0x00565F50)(room + 2);
+  p[0] = 0;
+  memcpy(p + 1, a, na);
+  memcpy(p + 1 + na, b, nb);
+  p[1 + n] = 0;
+  AT(char*, r, 8) = p + 1; AT(unsigned, r, 0xC) = n; AT(unsigned, r, 0x10) = room;
+  return r;
+}
+
+typedef void*(__cdecl* ConcatFn)(void*, const void*, const void*);
+static void* CheckConcat(ConcatFn original, void* r, const void* x, const void* y, const char* a, unsigned na, const char* b, unsigned nb) {
+  std::string mine(a, na);
+  mine.append(b, nb);
+  original(r, x, y);
+  if ((ZLength(r) != mine.size() || memcmp(ZText(r), mine.data(), mine.size()) != 0) && S.concatBad++ < 20) Diag::Log("!!! FastConcat: '%s'", mine.c_str());
+  return r;
+}
+static bool ConcatOn() { return g_optOn[OPT_Concat]; }
+
+void* __cdecl ConcatZZ_h(void*, const void*, const void*);
+auto Hook_ConcatZZ = HOOK(0x004045C0, &ConcatZZ_h);
+void* __cdecl ConcatZZ_h(void* r, const void* x, const void* y) {
+  if (!ConcatOn() || !x || !y) return Hook_ConcatZZ(r, x, y);
+  if (g_optMode[OPT_Concat] == 3 && IsMainThread()) return CheckConcat(Hook_ConcatZZ, r, x, y, ZText(x), ZLength(x), ZText(y), ZLength(y));
+  return Concat(r, ZText(x), ZLength(x), ZText(y), ZLength(y));
+}
+void* __cdecl ConcatCZ_h(void*, const void*, const void*);
+auto Hook_ConcatCZ = HOOK(0x00404710, &ConcatCZ_h);
+void* __cdecl ConcatCZ_h(void* r, const void* x, const void* y) {
+  if (!ConcatOn() || !x || !y) return Hook_ConcatCZ(r, x, y);
+  const unsigned n = (unsigned)strlen((const char*)x);
+  if (g_optMode[OPT_Concat] == 3 && IsMainThread()) return CheckConcat(Hook_ConcatCZ, r, x, y, (const char*)x, n, ZText(y), ZLength(y));
+  return Concat(r, (const char*)x, n, ZText(y), ZLength(y));
+}
+void* __cdecl ConcatZC_h(void*, const void*, const void*);
+auto Hook_ConcatZC = HOOK(0x00404880, &ConcatZC_h);
+void* __cdecl ConcatZC_h(void* r, const void* x, const void* y) {
+  if (!ConcatOn() || !x || !y) return Hook_ConcatZC(r, x, y);
+  const unsigned n = (unsigned)strlen((const char*)y);
+  if (g_optMode[OPT_Concat] == 3 && IsMainThread()) return CheckConcat(Hook_ConcatZC, r, x, y, ZText(x), ZLength(x), (const char*)y, n);
+  return Concat(r, ZText(x), ZLength(x), (const char*)y, n);
+}
+
+// =====================================================================================================
 // a small table from a text to a value
 // =====================================================================================================
 static unsigned HashText(const char* s, unsigned n) {
@@ -269,8 +325,8 @@ int __fastcall SymbolIndex_h(void* table, void* edx, void* name) {
 
 // =====================================================================================================
 void TextOpts_WriteStats(FILE* f) {
-  fprintf(f, "     blocks left out: %ld (%ld KB) BAD=%ld  class lookups: fast=%ld BAD=%ld  symbol lookups: fast=%ld BAD=%ld  upper case BAD=%ld\n",
-          S.skips, S.skippedKB, S.skipBad, S.classFast, S.classBad, S.symbolFast, S.symbolBad, S.upperBad);
+  fprintf(f, "     blocks left out: %ld (%ld KB) BAD=%ld  class lookups: fast=%ld BAD=%ld  symbol lookups: fast=%ld BAD=%ld  upper case BAD=%ld  put together BAD=%ld\n",
+          S.skips, S.skippedKB, S.skipBad, S.classFast, S.classBad, S.symbolFast, S.symbolBad, S.upperBad, S.concatBad);
 }
 
 } // namespace Gothic_II_Addon

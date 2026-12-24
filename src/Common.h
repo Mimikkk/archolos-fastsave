@@ -10,7 +10,7 @@ namespace Gothic_II_Addon {
                OPT_RayCache, OPT_GroundTrace, OPT_InvLoad, OPT_LightCache, OPT_Protect, OPT_LightPolys, OPT_WayLoad, OPT_RayTree, OPT_Heap, OPT_FileExists,
                OPT_ZoneSort, OPT_Buffer, OPT_VarReset, OPT_AniSearch, OPT_Words, OPT_NpcDelete, OPT_Routines,
                OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_BackSave, OPT_LoadCopy, OPT_Monitors, OPT_NearWaypoint,
-               OPT_Skip, OPT_ClassLookup, OPT_SymbolLookup, OPT_ListRemove, OPT_Upper, OPT_KeepObjects, OPT_COUNT };
+               OPT_Skip, OPT_ClassLookup, OPT_SymbolLookup, OPT_ListRemove, OPT_Upper, OPT_KeepObjects, OPT_FirstPicture, OPT_Concat, OPT_COUNT };
   extern const char* const g_optKeys[OPT_COUNT];
   extern const char g_optLetters[OPT_COUNT + 1];
   extern int  g_optMode[OPT_COUNT];        // as configured
@@ -53,6 +53,7 @@ namespace Gothic_II_Addon {
     long copiesLater, copyWaitUs, devicesFast;       // files copied by the worker, time the main thread waited for it
     long nearFast, nearBad;                          // nearest waypoint searches since the last session began
     long skips, skippedKB, skipBad;                  // blocks of text archives that were left out
+    long concatBad;                                  // texts put together
     long upperBad;                                   // texts in capital letters
     long classFast, classBad, symbolFast, symbolBad; // classes and script symbols found by name
     long listFast, listBad;                          // items that were in no world list
@@ -110,6 +111,13 @@ namespace Gothic_II_Addon {
   void SaveNotice_Done();                  // the save is complete
   void SaveNotice_Hide();
   void SaveNotice_OnFrame();
+
+  bool SaveNotice_Polish();                // the game is installed in Polish
+
+  // LoadNotice.cpp
+  extern bool g_loadNotice;
+  bool LoadNotice_Begin();                 // true = do not show the loading screen
+  void LoadNotice_End();
 
   // LoadCopy.cpp
   void LoadCopy_Begin();

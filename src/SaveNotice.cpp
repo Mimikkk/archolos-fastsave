@@ -25,6 +25,8 @@ static bool g_finished = false;
 static zCView* g_view = nullptr;
 
 // code page 1250, like all texts of the game
+static bool Polish();
+bool SaveNotice_Polish() { return Polish(); }
 static bool Polish() {
   static const bool pl = [] {
     char exe[MAX_PATH] = {};
