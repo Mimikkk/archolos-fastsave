@@ -17,7 +17,7 @@
 #include "Common.h"
 #include "Diag.h"
 
-#define ZFSL_VERSION "1.5.0-dev-g2a (" __DATE__ " " __TIME__ ")"
+#define ZFSL_VERSION "1.5.0-g2a (" __DATE__ " " __TIME__ ")"
 
 HOOKSPACE(zFastSaveLoad_Main, GetGameVersion() == Engine_G2A && ZFSL_Active());
 

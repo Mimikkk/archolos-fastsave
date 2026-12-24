@@ -72,7 +72,7 @@ with `FastFirstPicture`, `FastKeepObjects` and `FastConcat` switched off. Run al
 | Level change to the mainland | 2.86 s | 2.43 s |
 | Level change to the sewers | 1.12 s | 0.66 s |
 
-Version 1.5 (not released yet) against 1.4, measured in the same way:
+Version 1.5 against 1.4, measured in the same way:
 
 | | 1.4 | 1.5 |
 |---|---|---|
