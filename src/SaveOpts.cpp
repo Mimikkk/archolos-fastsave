@@ -284,7 +284,8 @@ void SaveOpts_CopyEnd() { g_copying = false; }
 // The flames below a burning fire must not be saved. The original deletes them and creates them again from a small world file,
 // 141 times per save in the harbour. The archiver leaves out everything below an object with "dontWriteIntoArchive".
 // The functions are called through the table of virtual functions, and that is where they are replaced: a script of Archolos
-// writes to the first byte of PreSave when a world starts.
+// writes to the first byte of PreSave when a world starts. A level change calls PreSave as well, but then it deletes the world
+// and never calls PostSave: only real saves are handled here.
 //   fire: +1F4 burning, +1FC was burning, +25C flames; object: +B8 world, +114 bit 4 dontWriteIntoArchive
 // =====================================================================================================
 static std::unordered_map<void*, void*> g_fires;
@@ -296,7 +297,7 @@ static bool FireCodeUnchanged() { return *(unsigned char*)kFirePre == 0x56 && *(
 
 void __fastcall FirePre_h(void* fire, void* edx) {
   void* flames = AT(void*, fire, 0x25C);
-  if (Active(OPT_FireSave) && FireCodeUnchanged() && flames && AT(void*, flames, 0xB8) && AT(int, fire, 0x1F4) == 1 && !(AT(unsigned char, flames, 0x114) & 0x10)) {
+  if (Active(OPT_FireSave) && SessionKind() == K_SAVE && FireCodeUnchanged() && flames && AT(void*, flames, 0xB8) && AT(int, fire, 0x1F4) == 1 && !(AT(unsigned char, flames, 0x114) & 0x10)) {
     AT(unsigned char, flames, 0x114) |= 0x10;
     g_fires[fire] = flames;
     S.firesKept++;

@@ -9,7 +9,7 @@ namespace Gothic_II_Addon {
   enum OptId { OPT_Keep, OPT_KeepLevel, OPT_Waypoints, OPT_FileRead, OPT_LineRead, OPT_StringMap, OPT_FileWrite, OPT_InfoSort,
                OPT_RayCache, OPT_GroundTrace, OPT_InvLoad, OPT_LightCache, OPT_Protect, OPT_LightPolys, OPT_WayLoad, OPT_RayTree, OPT_Heap, OPT_FileExists,
                OPT_ZoneSort, OPT_Buffer, OPT_VarReset, OPT_AniSearch, OPT_Words, OPT_NpcDelete, OPT_Routines,
-               OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_COUNT };
+               OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_BackSave, OPT_COUNT };
   extern const char* const g_optKeys[OPT_COUNT];
   extern const char g_optLetters[OPT_COUNT + 1];
   extern int  g_optMode[OPT_COUNT];        // as configured
@@ -19,6 +19,7 @@ namespace Gothic_II_Addon {
   enum Kind { K_NONE, K_LOAD, K_SAVE, K_LEVEL, K_NEW };
   bool IsMainThread();
   bool InSession();
+  Kind SessionKind();
 
   struct Stats {
     long fastWp;
@@ -84,7 +85,16 @@ namespace Gothic_II_Addon {
   void SaveOpts_CopyBegin();
   void SaveOpts_CopyEnd();
 
+  // BackgroundSave.cpp
+  bool InClone();                          // this process is the clone that writes a save
+  bool BackgroundSave_Start(int slot, void (*work)(void*), void* arg);
+  bool BackgroundSave_Running();
+  void BackgroundSave_Wait();
+  void BackgroundSave_OnFrame();
+  void BackgroundSave_SetFallback(void (*saveAgain)(int slot));
+
   // Heap.cpp
+  void Heap_EnterClone();
   void Heap_SessionBegin();
   void Heap_SessionEnd();
 

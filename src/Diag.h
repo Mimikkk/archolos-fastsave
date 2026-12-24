@@ -16,6 +16,8 @@ namespace Diag {
   FILE* OpenLog();                       // for multi-line blocks
   void Crumb(const char* fmt, ...);      // breadcrumb only (cheap, no file I/O)
   void SetPhase(const char* fmt, ...);   // what the game is doing right now
+  void EnterClone();                     // breadcrumbs of a cloned process must not go into the file of the game
+  void SetBeforeExit(void (*fn)());      // runs when the player leaves the game
   void RefreshModules();
   unsigned LargestFreeBlockMB();         // walks the address space: some milliseconds at most
 

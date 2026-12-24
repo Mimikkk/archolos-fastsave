@@ -1,0 +1,70 @@
+# many saves and loads with the defaults, with a save still running when the next step starts
+load 17
+wait 30
+save 11
+wait 0
+load 11
+wait 20
+save 12
+wait 8
+die
+wait 20
+load 12
+wait 20
+save 13
+wait 60
+load 13
+wait 20
+save 11
+wait 0
+load 11
+wait 20
+inventory
+wait 5
+save 12
+wait 8
+load 12
+wait 20
+save 13
+wait 60
+die
+wait 20
+load 13
+wait 20
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 20
+save 14
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 20
+save 11
+wait 0
+load 11
+wait 20
+save 12
+wait 8
+load 12
+wait 20
+inventory
+wait 5
+save 13
+wait 60
+load 13
+wait 20
+save 11
+wait 0
+die
+wait 20
+load 11
+wait 20
+save 12
+wait 8
+load 12
+wait 20
+save 13
+wait 60
+load 13
+wait 20
+inventory
+wait 5
+save 14
+quit

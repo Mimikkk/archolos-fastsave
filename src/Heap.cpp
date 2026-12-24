@@ -199,6 +199,8 @@ void Heap_SessionBegin() {
   TakeRemote();
   g_serve = g_optOn[OPT_Heap];
 }
+// the only thread of a cloned process has a new number
+void Heap_EnterClone() { g_thread = GetCurrentThreadId(); }
 void Heap_SessionEnd() { g_serve = false; g_check = false; }
 
 } // namespace Gothic_II_Addon

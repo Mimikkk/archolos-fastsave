@@ -1,0 +1,20 @@
+# BackgroundSave: the same moment saved normally (13), in the background (14) and normally again (11): compare 14 with 11
+# (tools\samesave.py). Then real saves, one of them right before a load and one right before quitting
+opt BackgroundSave 1
+load 17
+wait 60
+opt BackgroundSave 0
+rawsave 13
+opt BackgroundSave 1
+rawsave 14
+opt BackgroundSave 0
+rawsave 11
+opt BackgroundSave 1
+wait 30
+save 12
+wait 125
+save 12
+load 12
+wait 60
+save 10
+quit

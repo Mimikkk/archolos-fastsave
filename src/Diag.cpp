@@ -57,6 +57,9 @@ struct State {
 static const DWORD kMagic = 0x4C53465A;   // "ZFSL"
 static State g_fallback;                  // used if the file cannot be mapped
 static State* g_st = &g_fallback;
+void EnterClone() { g_st = &g_fallback; }
+static void (*g_beforeExit)() = nullptr;
+void SetBeforeExit(void (*fn)()) { g_beforeExit = fn; }
 
 void Crumb(const char* fmt, ...) {
   LONG i = InterlockedIncrement(&g_st->next) - 1;
@@ -393,6 +396,7 @@ void __cdecl WalkRelease_h() {
 void __fastcall GmDone_h(void*, void*);
 auto Hook_GmDone = DHOOK(0x004254E0, &GmDone_h);
 void __fastcall GmDone_h(void* self, void* edx) {
+  if (g_beforeExit) g_beforeExit();
   SetPhase("shutting down");
   CleanExit("CGameManager::Done");
   Log("game closed by the player");
