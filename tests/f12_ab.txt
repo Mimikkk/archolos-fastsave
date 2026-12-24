@@ -1,18 +1,18 @@
 # F12: first load fills the trace table, then off / on alternate
 opts 1
-load 1
+load 17
 wait 5
 opts 2
-load 1
+load 17
 wait 5
-load 1
+load 17
 wait 5
-load 1
+load 17
 wait 5
-load 1
+load 17
 wait 5
-load 1
+load 17
 wait 5
-load 1
+load 17
 wait 5
 quit

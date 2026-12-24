@@ -15,8 +15,8 @@ opt FastAniSearch 3
 opt FastWords 3
 opt FastNpcDelete 3
 opt FastRoutines 3
-load 1
+load 17
 wait 5
-load 1
+load 17
 wait 5
 quit

@@ -4,62 +4,62 @@ opt KeepResources 0
 opt KeepResourcesOnChangeLevel 0
 opt FastWaypoints 0
 opt FastFileWrite 0
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 die
 wait 60
-load 1
+load 17
 wait 60
 quit

@@ -63,6 +63,18 @@ Version 1.3 against 1.2 on the same laptop, both run alternately three times (me
 | Level change to the mainland | 4.6 s | 2.2 s |
 | Level change to the sewers | 0.86 s | 0.80 s |
 
+After 1.3 (not released yet): time from the start of the load until the first picture of the world. "Without" is the same build
+with `FastFirstPicture`, `FastKeepObjects` and `FastConcat` switched off. Run alternately three times (median):
+
+| | Without | With |
+|---|---|---|
+| Reload the same save (F12) | 1.91 s | 1.28 s |
+| Level change to the mainland | 2.86 s | 2.43 s |
+| Level change to the sewers | 1.12 s | 0.66 s |
+
+There is no loading screen any more, but the game still stands still during that time: the last picture stays, with a turning
+ring and "Loading..." in the corner.
+
 The first load of a world after installing takes about 1 s longer: it fills the file of `WorldCacheFile`.
 
 Dying and reloading 40 times in a row: 1.25 s per load at the start, 1.37 s at the end. Memory grows by 1 - 2 MB per load,
@@ -124,6 +136,10 @@ than the table, look at the `renderer:` lines in the log and try a newer GD3D11 
 | `FastClassLookup` (V) | 1 | The class of each of 140,000 objects |
 | `FastSymbolLookup` (V) | 1 | Script symbols by name, also while playing |
 | `FastUpper` (V) | 1 | Capital letters, 16 at a time |
+| `LoadNotice` | 1 | No loading screen: the last picture stays, with a turning ring and "Loading...", then "Loaded". In exclusive full screen the normal loading screen is used |
+| `FastFirstPicture` | 1 | After a load the game calculated half a second of the world without showing it. Now it only takes the first steps |
+| `FastKeepObjects` (V) | 1 | A reload in the same world keeps 53,000 decorations, lights and spots that are the same in the save |
+| `FastConcat` (V) | 1 | Texts are put together with one request for memory |
 | `KeepResources` | 0 | Works, but gains only 1 - 3 % on F12, within the noise |
 | `KeepResourcesOnChangeLevel` | 0 | No gain, uses more memory |
 | `FastWaypoints` | 0 | Nothing to do: Archolos' own `KmLib.dll` answers these lookups first |
@@ -157,6 +173,7 @@ A crash while the plugins are still being loaded, before the log is open, is not
 | `heap.txt` | Memory safety: looks for writes to freed blocks while dying, loading and changing levels |
 | `verify.txt`, `levels.txt` | Compares fast and original results: menu load, F12, sewers, silver mine, Volfzacke's world |
 | `loaded_state.txt` | Whether the loaded world is the same with options off and on; evaluate with `tools\savecmp.py` |
+| `keep_state.txt` | Whether a world with kept objects is the same as one that was read completely; compare with `toolssameobjects.py` |
 | `f12_ab.txt`, `levels_ab.txt`, `keep.txt` | Timings with options off and on |
 | `save_verify.txt` | The save options against the original, and the same moment saved with the options off and on; compare with `tools\samesave.py` |
 | `background.txt`, `background_stress.txt` | Saves in the background, with loads, level changes and quitting while a save is still running |

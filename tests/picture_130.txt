@@ -1,0 +1,19 @@
+# the same without the options that are newer than 1.3.0
+opt FastFirstPicture 0
+opt FastKeepObjects 0
+opt FastConcat 0
+load 17
+wait 150
+load 17
+wait 100
+load 17
+wait 100
+load 17
+wait 100
+load 17
+wait 100
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 120
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 120
+quit

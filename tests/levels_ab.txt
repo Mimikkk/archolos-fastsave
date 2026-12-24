@@ -1,7 +1,7 @@
 # level change timing: options off / defaults / also KeepResourcesOnChangeLevel, two rounds. Ends with a crash (tests crash.py)
 opts 1
 opt FastStringMap 3
-load 1
+load 17
 wait 5
 level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
 wait 5

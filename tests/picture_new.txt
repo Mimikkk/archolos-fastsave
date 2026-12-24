@@ -1,0 +1,16 @@
+# time until the first picture: menu, 4 x F12, level changes
+load 17
+wait 150
+load 17
+wait 100
+load 17
+wait 100
+load 17
+wait 100
+load 17
+wait 100
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 120
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 120
+quit
