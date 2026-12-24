@@ -54,6 +54,17 @@ Version 1.2, measured on 2026-12-24 on a laptop (i5-12500H) with an early mainla
 | Reload the same save, new load options off / on | 2.23 s | 2.08 s (median of 8 each) |
 | CPU time of the main thread while playing | 28.4 s | 27.2 s (the same tour through five places) |
 
+Version 1.3 against 1.2 on the same laptop, both run alternately three times (median):
+
+| | Version 1.2 | Version 1.3 |
+|---|---|---|
+| Load from the main menu | 3.6 s | 2.0 s |
+| Reload the same save (F12) | 1.60 s | 1.49 s |
+| Level change to the mainland | 4.6 s | 2.2 s |
+| Level change to the sewers | 0.86 s | 0.80 s |
+
+The first load of a world after installing takes about 1 s longer: it fills the file of `WorldCacheFile`.
+
 Dying and reloading 40 times in a row: 1.25 s per load at the start, 1.37 s at the end. Memory grows by 1 - 2 MB per load,
 also with all options off. In most runs it also jumps once by 70 - 110 MB, seen only with the options on; it does not add up.
 
@@ -107,6 +118,12 @@ than the table, look at the `renderer:` lines in the log and try a newer GD3D11 
 | `SaveNotice` | 1 | A turning ring with "Saving..." and then "Game saved" in the corner |
 | `SoundCacheMB`, `SoundCacheMs` | 100, 600000 | Sounds stay in memory. With 4 GB of memory or more the engine only keeps 20 MB for 10 seconds, and reads and decodes a dialog line again (4 - 17 ms) |
 | `StutterLogMs` | 0 | Frames slower than this (for example 25) go to `stutter.csv`, with the time spent on textures, models, sounds and NPCs |
+| `WorldCacheFile` | 1 | Keeps the results of `FastGroundTraces` and `FastLightPolys` in `zFastSaveLoad\world\` (8.5 MB for the mainland), so that a menu load and a level change start with them. A changed world gets a new file; the folder can be deleted at any time |
+| `FastSkip` (V) | 1 | 72 MB of text that a load leaves out were read line by line. Now searched with SIMD (menu load, level change) |
+| `FastListRemove` (V) | 1 | Items of new NPCs are no longer searched in the lists of all 28,000 objects (level change) |
+| `FastClassLookup` (V) | 1 | The class of each of 140,000 objects |
+| `FastSymbolLookup` (V) | 1 | Script symbols by name, also while playing |
+| `FastUpper` (V) | 1 | Capital letters, 16 at a time |
 | `KeepResources` | 0 | Works, but gains only 1 - 3 % on F12, within the noise |
 | `KeepResourcesOnChangeLevel` | 0 | No gain, uses more memory |
 | `FastWaypoints` | 0 | Nothing to do: Archolos' own `KmLib.dll` answers these lookups first |
@@ -146,6 +163,9 @@ A crash while the plugins are still being loaded, before the log is open, is not
 | `verify_all.txt` | Every option marked V against the original, also while playing |
 | `stutter.txt`, `stutter_places.txt` | What makes single frames slow |
 | `play_off.txt`, `play_on.txt`, `ab_new_load.txt`, `ab_loadcopy.txt` | Timings with options off and on |
+| `bench.txt` | Menu load, F12, level changes and a save, to compare two versions |
+| `rank.txt` | Profiles for `toolsank.py`, which ranks where the time of a load goes |
+| `level_verify.txt`, `cache_verify.txt`, `heap17.txt` | World lists, the world cache file and the own heap against the original |
 | `memory_off.txt` | Memory over several level changes with options off |
 | `crash_main.txt`, `crash_thread.txt` | Crash reports (run with `-ExpectCrash`). The game's crash window overwrites the clipboard |
 

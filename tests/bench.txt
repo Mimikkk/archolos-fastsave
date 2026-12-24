@@ -1,0 +1,22 @@
+# menu load, six F12, level change there and back, save, with the settings of the player
+load 17
+wait 60
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 20
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 20
+save 14
+wait 130
+quit
