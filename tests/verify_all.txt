@@ -1,0 +1,37 @@
+# every option that can be compared with the original: menu load, F12, save, level change, a walk
+opt FastLineRead 3
+opt FastGroundTraces 3
+opt FastInventoryLoad 3
+opt FastLightCache 3
+opt FastProtect 3
+opt FastLightPolys 3
+opt FastRayTree 3
+opt FastFileExists 3
+opt FastZoneSort 3
+opt FastBufferRead 3
+opt FastVarReset 3
+opt FastAniSearch 3
+opt FastWords 3
+opt FastNpcDelete 3
+opt FastRoutines 3
+opt FastBufferWrite 3
+opt FastLogSave 3
+opt FastNameCompare 3
+opt FastMeshLookup 3
+opt FastNearestWaypoint 3
+load 17
+wait 60
+load 17
+wait 60
+save 14
+wait 120
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 60
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 60
+beam HARBOUR_TAVERN_39
+wait 300
+save 13
+load 13
+wait 60
+quit

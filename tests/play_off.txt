@@ -1,0 +1,29 @@
+# main thread time while standing in five places, options for playing off
+opt FastMonitorLookup 0
+opt FastNearestWaypoint 0
+opt FastProtect 0
+load 17
+wait 200
+beam TELEPORT_SILBACH
+wait 200
+beam SLUMS_PATH_152
+wait 200
+beam HARBOUR_TAVERN_39
+wait 200
+beam HARBOUR_MARKETSTALL_01
+wait 200
+beam PART17_SWAMPBLOOD_13
+wait 200
+sample 1
+beam TELEPORT_SILBACH
+wait 400
+beam SLUMS_PATH_152
+wait 400
+beam HARBOUR_TAVERN_39
+wait 400
+beam HARBOUR_MARKETSTALL_01
+wait 400
+beam PART17_SWAMPBLOOD_13
+wait 400
+sample 0
+quit

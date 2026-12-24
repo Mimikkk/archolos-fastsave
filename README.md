@@ -46,6 +46,14 @@ twice as long:
 | Level change to the sewers | 1.9 / 2.1 s | 1.1 / 1.1 s |
 | Save | 0.45 - 0.49 s | 0.41 - 0.42 s (with `FastFileWrite` on as well) |
 
+Version 1.2, measured on 2026-12-24 on a laptop (i5-12500H) with an early mainland save:
+
+| | Version 1.1 | Version 1.2 |
+|---|---|---|
+| Save: how long the game stands still | 0.72 - 1.04 s | 0.05 - 0.14 s, the rest is written in the background in 0.5 - 1.5 s |
+| Reload the same save, new load options off / on | 2.23 s | 2.08 s (median of 8 each) |
+| CPU time of the main thread while playing | 28.4 s | 27.2 s (the same tour through five places) |
+
 Dying and reloading 40 times in a row: 1.25 s per load at the start, 1.37 s at the end. Memory grows by 1 - 2 MB per load,
 also with all options off. In most runs it also jumps once by 70 - 110 MB, seen only with the options on; it does not add up.
 
@@ -73,7 +81,7 @@ than the table, look at the `renderer:` lines in the log and try a newer GD3D11 
 | `FastGroundTraces` (V) | 1 | Remembers where the ground is below objects while the world stays the same (about 12 MB) |
 | `FastInventoryLoad` (V) | 1 | Inventory items are no longer searched among all world objects |
 | `FastLightCache` (V) | 1 | An empty table is no longer scanned for each of 88,000 removed objects |
-| `FastProtect` (V) | 1 | 33,000 calls per load that make an already writable page writable |
+| `FastProtect` (V) | 1 | 33,000 calls per load that make an already writable page writable. Also while playing |
 | `FastLightPolys` (V) | 1 | Polygons in reach of a light are computed once instead of three times per load |
 | `FastWaypointLoad` | 1 | Appending one of 18,159 waypoints no longer walks the whole list |
 | `FastRayTree` (V) | 1 | Polygon centres are computed once while the ray trees are built (menu load, level change) |
@@ -86,6 +94,19 @@ than the table, look at the `renderer:` lines in the log and try a newer GD3D11 
 | `FastWords` (V) | 1 | Splits text into words without appending single characters |
 | `FastNpcDelete` (V) | 1 | 5,700 sleeping NPCs are deleted without loading their models first. V does not cover that skipped step |
 | `FastRoutines` (V) | 1 | Daily routines are found per NPC instead of walking the routines of all NPCs |
+| `BackgroundSave` | 1 | The game clones itself, and the clone writes the save while you go on playing. If that fails, the save is written again in the normal way |
+| `FastBufferWrite` (V) | 1 | Saving: 4 million writes that do not start at a whole byte were done bit by bit |
+| `FastLogSave` (V) | 1 | Saving: log entries are found in an index instead of searching all script constants for each one. The time grew with the length of your log |
+| `FastSaveCopy` | 1 | Saving: does not copy the two files that the same save overwrites |
+| `FastFireSave` | 1 | Saving: burning fires are left out of the save instead of being put out and loaded again (141 times) |
+| `FastNameCompare` (V) | 1 | Name comparisons of `zParserExtender.dll` |
+| `FastMeshLookup` (V) | 1 | 56,000 lookups of meshes that are already loaded |
+| `FastLoadCopy` | 1 | Another thread copies the save while the old world is deleted. Gain within the noise (about 40 ms) |
+| `FastMonitorLookup` | 1 | Playing: the NVIDIA driver asks Windows for all monitors for every picture |
+| `FastNearestWaypoint` (V) | 1 | Playing: the nearest of 18,159 waypoints |
+| `SaveNotice` | 1 | A turning ring with "Saving..." and then "Game saved" in the corner |
+| `SoundCacheMB`, `SoundCacheMs` | 100, 600000 | Sounds stay in memory. With 4 GB of memory or more the engine only keeps 20 MB for 10 seconds, and reads and decodes a dialog line again (4 - 17 ms) |
+| `StutterLogMs` | 0 | Frames slower than this (for example 25) go to `stutter.csv`, with the time spent on textures, models, sounds and NPCs |
 | `KeepResources` | 0 | Works, but gains only 1 - 3 % on F12, within the noise |
 | `KeepResourcesOnChangeLevel` | 0 | No gain, uses more memory |
 | `FastWaypoints` | 0 | Nothing to do: Archolos' own `KmLib.dll` answers these lookups first |
@@ -100,6 +121,7 @@ than the table, look at the `renderer:` lines in the log and try a newer GD3D11 
 Everything is in `System\zFastSaveLoad\`:
 - `zFastSaveLoad.log`: one block per load or save with the time of each engine step, plus warnings. `!!!` marks real problems.
 - `metrics.csv`: one row per load or save.
+- `stutter.csv`: one row per slow frame, only with `StutterLogMs`.
 - `crash\*.txt` and `*.dmp`: report and minidump of a crash. `python -I tools\crash.py` adds function names to the newest one.
 - If the game was killed or crashed without a report, the next start logs what it was doing last, and what Windows recorded
   about it. Some crashes (`0xC0000409`) end the process at once, so the plugin cannot write a report for them.
@@ -119,6 +141,11 @@ A crash while the plugins are still being loaded, before the log is open, is not
 | `verify.txt`, `levels.txt` | Compares fast and original results: menu load, F12, sewers, silver mine, Volfzacke's world |
 | `loaded_state.txt` | Whether the loaded world is the same with options off and on; evaluate with `tools\savecmp.py` |
 | `f12_ab.txt`, `levels_ab.txt`, `keep.txt` | Timings with options off and on |
+| `save_verify.txt` | The save options against the original, and the same moment saved with the options off and on; compare with `tools\samesave.py` |
+| `background.txt`, `background_stress.txt` | Saves in the background, with loads, level changes and quitting while a save is still running |
+| `verify_all.txt` | Every option marked V against the original, also while playing |
+| `stutter.txt`, `stutter_places.txt` | What makes single frames slow |
+| `play_off.txt`, `play_on.txt`, `ab_new_load.txt`, `ab_loadcopy.txt` | Timings with options off and on |
 | `memory_off.txt` | Memory over several level changes with options off |
 | `crash_main.txt`, `crash_thread.txt` | Crash reports (run with `-ExpectCrash`). The game's crash window overwrites the clipboard |
 
