@@ -37,11 +37,13 @@ bool IsMainThread() { return GetCurrentThreadId() == g_mainThread; }
 bool g_optOn[OPT_COUNT] = {};
 const char* const g_optKeys[OPT_COUNT] = { "KeepResources", "KeepResourcesOnChangeLevel", "FastWaypoints", "FastFileRead", "FastLineRead", "FastStringMap", "FastFileWrite", "FastInfoSort",
                                             "FastRayCacheList", "FastGroundTraces", "FastInventoryLoad", "FastLightCache", "FastProtect", "FastLightPolys", "FastWaypointLoad", "FastRayTree", "FastHeap", "FastFileExists",
-                                            "FastZoneSort", "FastBufferRead", "FastVarReset", "FastAniSearch", "FastWords", "FastNpcDelete", "FastRoutines" };
-const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJ";
+                                            "FastZoneSort", "FastBufferRead", "FastVarReset", "FastAniSearch", "FastWords", "FastNpcDelete", "FastRoutines",
+                                            "FastBufferWrite", "FastLogSave", "FastNameCompare", "FastMeshLookup", "FastSaveCopy", "FastFireSave" };
+const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcf";
 // Off by default: KeepResources (about 1 % faster F12, within the noise, for 13,800 held references), KeepResourcesOnChangeLevel
 // (no gain, more memory), FastWaypoints (KmLib.dll answers these lookups before us), FastFileWrite (3 writes per save).
-static const int g_optDefault[OPT_COUNT] = { 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
+static const int g_optDefault[OPT_COUNT] = { 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                                            1, 1, 1, 1, 1, 1 };
 int g_optMode[OPT_COUNT] = {};
 static int g_profLevel = 0;              // 0 = off, 1 = sampling profiler + per-vob call tree entries
 static int g_keepMinFreeMB = 1200;       // KeepResources is skipped when less address space than this is free
@@ -82,7 +84,7 @@ static void FlushRow() {
   if (!g_row.open) return;
   g_row.open = false;
   static const char* header = "time,version,kind,slot,world,opts,total_ms,main_mcycles,first_frame_ms,worst_frame_ms,slow_frames,frames,private_mb_before,private_mb_after,min_free_va_mb,"
-    "kept,kept_unused,read_served,read_fills,read_badpos,lines_fast,lines_checked,lines_bad,waypoints,map_fast,map_bad,write_buffered,write_failed,dialogs,dialog_order,rays_fast,trace_hits,trace_misses,trace_bad,inv_fast,inv_slow,inv_bad,cache_skipped,cache_bad,protect_skipped,protect_bad,lights_known,lights_new,lights_bad,ways_fast,ways,way_order,trees_fast,trees_bad,heap_served,heap_mb,heap_bad,exists_fast,exists_missing,exists_bad,zone_sorts,zones_bad,buffer_lines,buffer_bad,var_resets,vars_bad,ani_searches,anis_bad,words,words_bad,npcs_asleep,npcs_bad,routines_fast,routines_bad,engine_errors\n";
+    "kept,kept_unused,read_served,read_fills,read_badpos,lines_fast,lines_checked,lines_bad,waypoints,map_fast,map_bad,write_buffered,write_failed,dialogs,dialog_order,rays_fast,trace_hits,trace_misses,trace_bad,inv_fast,inv_slow,inv_bad,cache_skipped,cache_bad,protect_skipped,protect_bad,lights_known,lights_new,lights_bad,ways_fast,ways,way_order,trees_fast,trees_bad,heap_served,heap_mb,heap_bad,exists_fast,exists_missing,exists_bad,zone_sorts,zones_bad,buffer_lines,buffer_bad,var_resets,vars_bad,ani_searches,anis_bad,words,words_bad,npcs_asleep,npcs_bad,routines_fast,routines_bad,buffer_writes,buffer_writes_bad,log_fast,log_bad,compare_bad,mesh_fast,mesh_bad,copy_skipped,fires_kept,engine_errors\n";
   std::string path = Diag::Dir() + "metrics.csv";
   bool fresh = true;
   if (FILE* f = fopen(path.c_str(), "r")) {
@@ -95,11 +97,11 @@ static void FlushRow() {
   if (!f) return;
   if (fresh) fputs(header, f);
   const Row& r = g_row; const Stats& s = r.st;
-  fprintf(f, "%s,%s,%s,%d,%s,%s,%.1f,%.0f,%.1f,%.1f,%d,%d,%u,%u,%u,%d,%d,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%08X,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%08X,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld\n",
+  fprintf(f, "%s,%s,%s,%d,%s,%s,%.1f,%.0f,%.1f,%.1f,%d,%d,%u,%u,%u,%d,%d,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%08X,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%08X,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld\n",
           r.local.c_str(), ZFSL_VERSION, KindName(r.kind), r.slot, r.world.c_str(), r.opts.c_str(), r.totalMs, r.mcycles, r.firstFrameMs, r.worstFrameMs, r.slowFrames, r.frames,
           r.privBefore, r.privAfter, r.minFreeVA, r.kept, r.keepUnused, s.readServed, s.readFills, s.readPosBad, s.lineFast, s.lineChecked, s.lineBad,
           s.fastWp, s.mapFast, s.mapBad, s.writeBuffered, s.writeBad, s.infoCount, s.infoHash, s.rayFast, s.traceHit, s.traceMiss, s.traceBad, s.invFast, s.invSlow, s.invBad,
-          s.cacheSkipped, s.cacheBad, s.protectSkipped, s.protectBad, s.lightKnown, s.lightNew, s.lightBad, s.wayFast, s.wayCount, s.wayHash, s.treeFast, s.treeBad, s.heapServed, s.heapMB, s.heapBad, s.existFast, s.existMiss, s.existBad, s.zoneSorts, s.zoneBad, s.bufLines, s.bitBad, s.varResets, s.varBad, s.aniFast, s.aniBad, s.words, s.wordBad, s.npcAsleep, s.npcBad, s.rtnFast, s.rtnBad, s.faults);
+          s.cacheSkipped, s.cacheBad, s.protectSkipped, s.protectBad, s.lightKnown, s.lightNew, s.lightBad, s.wayFast, s.wayCount, s.wayHash, s.treeFast, s.treeBad, s.heapServed, s.heapMB, s.heapBad, s.existFast, s.existMiss, s.existBad, s.zoneSorts, s.zoneBad, s.bufLines, s.bitBad, s.varResets, s.varBad, s.aniFast, s.aniBad, s.words, s.wordBad, s.npcAsleep, s.npcBad, s.rtnFast, s.rtnBad, s.bitWrites, s.bitWriteBad, s.logFast, s.logBad, s.lessBad, s.meshFast, s.meshBad, s.copySkipped, s.firesKept, s.faults);
   fclose(f);
 }
 
@@ -339,10 +341,18 @@ TREE_V0(0x00780D50, oDisposeWorld, "oCWorld::DisposeWorld")
 TREE_V0(0x00780BD0, oDisposeVobs, "oCWorld::DisposeVobs")
 TREE_V1(0x006269D0, zWorldUnarchive, "zCWorld::Unarchive", void*)
 TREE_V1(0x007B2200, WayNetUnarchive, "zCWayNet::Unarchive", void*)
-TREE_V1(0x004394C0, CopyFromCurrent, "oCSavegameManager::CopyFromCurrent", int)
+void __fastcall CopyFromCurrent_h(void*, void*, int);
+auto Hook_CopyFromCurrent = HOOK(0x004394C0, &CopyFromCurrent_h);
+void __fastcall CopyFromCurrent_h(void* self, void* edx, int slot) {
+  TreeScope s("oCSavegameManager::CopyFromCurrent");
+  if (g_kind == K_SAVE) SaveOpts_CopyBegin();
+  Hook_CopyFromCurrent(self, edx, slot);
+  SaveOpts_CopyEnd();
+}
 TREE_V1(0x00439310, CopyToCurrent, "oCSavegameManager::CopyToCurrent", int)
 TREE_V0(0x00439670, ClearCurrent, "oCSavegameManager::ClearCurrent")
 TREE_V1(0x004370F0, UpdateThumbPic, "oCSavegameInfo::UpdateThumbPic", void*)
+TREE_V0(0x00663640, LogArchive, "oCLogManager::Archive")
 TREE_I1(0x00796C40, SaveGlobalVars, "zCParser::SaveGlobalVars", void*)
 TREE_I1(0x00797170, LoadGlobalVars, "zCParser::LoadGlobalVars", void*)
 TREE_V1(0x00703240, InfoUnarchiveT, "oCInfoManager::Unarchive (dialog list)", void*)

@@ -1,0 +1,29 @@
+# FastBufferWrite, FastLogSave, FastNameCompare, FastMeshLookup against the original, then the same moment saved with the
+# save options off and on: slots 13, 11 (off) and 14, 10 (on) must hold the same files (tools\savecmp.py)
+opts 1
+opt KeepResources 0
+opt KeepResourcesOnChangeLevel 0
+opt FastBufferWrite 3
+opt FastLogSave 3
+opt FastNameCompare 3
+opt FastMeshLookup 3
+load 17
+wait 60
+rawsave 12
+load 17
+wait 30
+opts 1
+opt FastBufferWrite 0
+opt FastLogSave 0
+opt FastNameCompare 0
+opt FastSaveCopy 0
+opt FastFireSave 0
+rawsave 13
+rawsave 11
+opts 1
+rawsave 14
+rawsave 10
+wait 20
+load 14
+wait 130
+quit

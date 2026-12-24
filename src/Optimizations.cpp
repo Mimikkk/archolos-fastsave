@@ -742,11 +742,12 @@ void __fastcall RemoveFromLists_h(void* world, void* vob) {
 }
 
 // =====================================================================================================
-void Opt_SessionBegin() { S = Stats{}; WorldOpts_SessionBegin(); LoopOpts_SessionBegin(); NpcOpts_SessionBegin(); Heap_SessionBegin(); }
+void Opt_SessionBegin() { S = Stats{}; WorldOpts_SessionBegin(); LoopOpts_SessionBegin(); NpcOpts_SessionBegin(); SaveOpts_SessionBegin(); Heap_SessionBegin(); }
 
 void Opt_SessionEnd() {
   WFlushAll();
   g_sm.clear();
+  SaveOpts_SessionEnd();
   Heap_SessionEnd();
 }
 
@@ -760,6 +761,7 @@ void Opt_WriteStats(FILE* f) {
   WorldOpts_WriteStats(f);
   LoopOpts_WriteStats(f);
   NpcOpts_WriteStats(f);
+  SaveOpts_WriteStats(f);
 }
 
 } // namespace Gothic_II_Addon

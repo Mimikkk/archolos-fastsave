@@ -8,7 +8,8 @@ namespace Gothic_II_Addon {
   // FastRayCacheList and FastWaypointLoad).
   enum OptId { OPT_Keep, OPT_KeepLevel, OPT_Waypoints, OPT_FileRead, OPT_LineRead, OPT_StringMap, OPT_FileWrite, OPT_InfoSort,
                OPT_RayCache, OPT_GroundTrace, OPT_InvLoad, OPT_LightCache, OPT_Protect, OPT_LightPolys, OPT_WayLoad, OPT_RayTree, OPT_Heap, OPT_FileExists,
-               OPT_ZoneSort, OPT_Buffer, OPT_VarReset, OPT_AniSearch, OPT_Words, OPT_NpcDelete, OPT_Routines, OPT_COUNT };
+               OPT_ZoneSort, OPT_Buffer, OPT_VarReset, OPT_AniSearch, OPT_Words, OPT_NpcDelete, OPT_Routines,
+               OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_COUNT };
   extern const char* const g_optKeys[OPT_COUNT];
   extern const char g_optLetters[OPT_COUNT + 1];
   extern int  g_optMode[OPT_COUNT];        // as configured
@@ -43,6 +44,10 @@ namespace Gothic_II_Addon {
     long words, wordBad;                             // words taken from archive lines
     long npcAsleep, npcItems, npcBad;                // NPCs deleted without waking them up, items they dropped
     long rtnFast, rtnBuilds, rtnBad;                 // daily routines of single NPCs
+    long bitWrites, bitWriteBad;                     // writes to archives in memory
+    long logFast, logBad, lessBad;                   // log entries looked up, wrong name comparisons
+    long meshFast, meshBad;                          // meshes that were already loaded
+    long copySkipped, firesKept;                     // files not copied, fires not put out while saving
     long faults;                                     // engine errors reported during the session
   };
   extern Stats S;
@@ -71,6 +76,13 @@ namespace Gothic_II_Addon {
   // NpcOpts.cpp
   void NpcOpts_SessionBegin();
   void NpcOpts_WriteStats(FILE* f);
+
+  // SaveOpts.cpp
+  void SaveOpts_SessionBegin();
+  void SaveOpts_SessionEnd();
+  void SaveOpts_WriteStats(FILE* f);
+  void SaveOpts_CopyBegin();
+  void SaveOpts_CopyEnd();
 
   // Heap.cpp
   void Heap_SessionBegin();

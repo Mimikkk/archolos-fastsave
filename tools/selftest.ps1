@@ -14,6 +14,12 @@ $snap = New-Item -ItemType Directory -Force (Join-Path $out "snapshot")
 $savesDirs = Get-ChildItem $Archolos -Directory -Filter 'saves*'
 foreach ($d in $savesDirs) { Copy-Item $d.FullName $snap -Recurse }
 Copy-Item "$System\Gothic.ini", "$System\SystemPack.ini" $snap
+# The Legacy Alternative Renderer opens a window at every start and waits for a click on "Launch": skip it during the test
+$rendererIni = Join-Path $System "legacyaltrenderer.ini"
+if (Test-Path $rendererIni) {
+  Copy-Item $rendererIni $snap
+  (Get-Content $rendererIni) -replace '^(\s*SkipLauncher\s*=\s*).*', '${1}True' | Set-Content $rendererIni
+}
 $hadPlugin = Test-Path $PluginDll
 if (-not $NoInstall) { Copy-Item $BuildDll $PluginDll -Force }
 
@@ -64,6 +70,7 @@ finally {
     }
   }
   Copy-Item "$snap\Gothic.ini", "$snap\SystemPack.ini" $System -Force
+  if (Test-Path "$snap\legacyaltrenderer.ini") { Copy-Item "$snap\legacyaltrenderer.ini" $System -Force }
   if (-not $hadPlugin -and (Test-Path $PluginDll)) { Remove-Item $PluginDll -Force }
 }
 Write-Host "finished in $seconds s$(if ($timedOut) { ' - TIMED OUT, the game was killed' }), results: $out"

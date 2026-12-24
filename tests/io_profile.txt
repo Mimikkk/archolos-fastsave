@@ -1,0 +1,23 @@
+# profile saves and F12 loads with the defaults; slots 13 and 14 are only written by this test
+load 17
+wait 60
+save 14
+wait 130
+load 17
+wait 30
+save 13
+wait 130
+load 17
+wait 30
+profile 1
+save 14
+wait 30
+load 17
+wait 30
+save 13
+wait 30
+load 17
+wait 30
+save 14
+wait 30
+quit
