@@ -181,7 +181,11 @@ static void SessionEnd() {
   if (g_kind != K_SAVE) g_loadedAt = Now();
   g_row.mcycles = (double)(Cycles() - g_sessionCycles) / 1e6;
   g_kind = K_NONE; g_sessionCount++;
-  if (g_profLevel) Sampler::End((g_sessionName + "_" + g_row.opts).c_str());
+  if (g_profLevel) {
+    Sampler::End((g_sessionName + "_" + g_row.opts).c_str());
+    // what happens until the first picture gets a profile of its own
+    if (g_loadedAt) Sampler::Begin();
+  }
   SYSTEMTIME st; GetLocalTime(&st);
   char buf[64]; sprintf(buf, "%04d-%02d-%02d %02d:%02d:%02d", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
   g_row.local = buf; g_row.totalMs = g_lastSessionMs; g_row.privAfter = PrivateMB(); g_row.st = S;
@@ -561,6 +565,8 @@ void __fastcall Render_h(void* self, void* edx) {
   if (g_loadedAt && !*(int*)((char*)self + 0x144)) {
     Diag::Log("first picture %.0f ms after the end of the load, %.0f ms after its beginning", Ms(Now() - g_loadedAt), Ms(Now() - g_loadedAt) + g_lastSessionMs);
     g_loadedAt = 0;
+    Heap_SessionEnd();
+    if (Sampler::Active()) Sampler::End("AFTER_LOAD");
   }
   // frames after a load: the first one contains the engine's fixed precache wait, later ones show lazy loading
   int before = g_sessionCount;

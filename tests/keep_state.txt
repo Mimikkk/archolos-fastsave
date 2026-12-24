@@ -1,0 +1,20 @@
+# is a world with kept objects the same as one that was read completely? load + save in one frame, with play in between
+load 17
+wait 100
+opt FastKeepObjects 0
+load 17
+rawsave 10
+wait 60
+load 17
+rawsave 11
+wait 200
+opt FastKeepObjects 1
+load 17
+wait 200
+load 17
+rawsave 12
+wait 200
+load 17
+rawsave 13
+wait 60
+quit

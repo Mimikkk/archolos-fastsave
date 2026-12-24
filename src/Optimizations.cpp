@@ -868,7 +868,8 @@ void Opt_SessionEnd() {
   SaveOpts_SessionEnd();
   WorldCache_SessionEnd();
   LoadCopy_SessionEnd();
-  Heap_SessionEnd();
+  // after a load other plugins go through all objects: the heap stays on until the first picture
+  if (SessionKind() == K_SAVE) Heap_SessionEnd();
 }
 
 void Opt_WriteStats(FILE* f) {

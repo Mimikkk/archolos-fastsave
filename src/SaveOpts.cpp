@@ -2,7 +2,7 @@
 //
 //  FastBufferWrite   zCBuffer::WriteBits               data that does not start at a whole byte is written bit by bit
 //  FastLogSave       zLocalizedLogEntries.dll          looks up every log entry among all string constants of the scripts
-//  FastNameCompare   Shw32!CStringA::operator<         asks the C library for the locale twice per compared character
+//  FastNameCompare   Shw32!CStringA::operator<, HasWordI   asks the C library for the locale twice per compared character
 //  FastMeshLookup    zCProgMeshProto::Load             builds a file object to get the name of a mesh that is already loaded
 //  FastSaveCopy      Dir_Copy (saving)                 copies 24 MB that the same save overwrites a moment later
 //  FastFireSave      oCMobFire::PreSave / PostSave     puts out every fire and reads its file again to light it
@@ -122,6 +122,31 @@ int __fastcall Less_h(void* a, void* edx, void* b) {
     r = real;
   }
   return r;
+}
+
+// Shw32!CStringA::HasWordI: how often a text contains another one, in capital or small letters. zUtilities and ItemMap ask that
+// for the name of every object after a load: 0.1 s before the first picture.
+int __fastcall HasWord_h(void*, void*, void*);
+static auto Hook_HasWord = Union::CreateHook((void*)GetProcAddress(GetModuleHandleA("shw32.dll"), "?HasWordI@CStringA@Common@@QBEIABV12@@Z"), &HasWord_h, Union::HookType::Hook_Detours);
+int __fastcall HasWord_h(void* text, void* edx, void* word) {
+  if (!g_upperReady || !g_optOn[OPT_NameCompare]) return Hook_HasWord(text, edx, word);
+  const unsigned n = ZLength(text), w = ZLength(word);
+  const unsigned char* t = AT(const unsigned char*, text, 8), * p = AT(const unsigned char*, word, 8);
+  int count = 0;
+  if (n && w && w <= n) {
+    const unsigned char first = g_upper[p[0]];
+    for (unsigned i = 0; i + w <= n;) {
+      unsigned k = 0;
+      if (g_upper[t[i]] == first) for (k = 1; k < w && g_upper[t[i + k]] == g_upper[p[k]];) k++;
+      if (k == w) { count++; i += w; } else i++;
+    }
+  }
+  if (g_optMode[OPT_NameCompare] == 3 && IsMainThread()) {
+    const int real = Hook_HasWord(text, edx, word);
+    if (real != count && S.lessBad++ < 20) Diag::Log("!!! FastNameCompare: '%s' in '%s': %d, not %d", ZText(word), ZText(text), real, count);
+    return real;
+  }
+  return count;
 }
 
 // =====================================================================================================
