@@ -9,9 +9,13 @@
 //   wait N                   N rendered frames
 //   die                      kills the player, like losing a fight (then load again: the usual way to play)
 //   inventory                opens and closes the inventory (its small world is disposed of when it closes)
+//   stutter N                sets StutterLogMs
+//   beam WP                  moves the player to a waypoint: loads what is around it
+//   sound NAME               loads a sound file like a dialog does, and logs the time
 //   lowmem N                 sets LowMemoryWarningMB
 //   opts V                   set every optimization to V (0 / 1); opt KEY V sets a single one
 //   profile 0|1              sampling profiler
+//   sample 1 / sample 0      sampling profiler while playing; "sample 1 slow" keeps only frames slower than "stutter"
 //   log TEXT                 note in the log
 //   crash / crashthread      write to address 0 (tests the crash reports)
 //   quit                     leave the game normally
@@ -24,6 +28,7 @@
 #include <sstream>
 #include "Common.h"
 #include "Diag.h"
+#include "Sampler.h"
 
 namespace Gothic_II_Addon {
 
@@ -62,6 +67,7 @@ static bool Configure(const Cmd& c) {        // commands that need no running ga
   else if (c.op == "opt") { for (int i = 0; i < OPT_COUNT; i++) if (c.a == g_optKeys[i]) g_optMode[i] = atoi(c.b.c_str()); }
   else if (c.op == "profile") SelfTest_SetProfiler(atoi(c.a.c_str()));
   else if (c.op == "log") Diag::Log("SELFTEST %s", c.a.c_str());
+  else if (c.op == "stutter") g_stutterMs = atoi(c.a.c_str());
   else return false;
   // outside a session the switches apply at once (reads during level streaming etc.)
   for (int i = 0; i < OPT_COUNT; i++) g_optOn[i] = g_optMode[i] != 0;
@@ -121,6 +127,18 @@ static void RunCommands() {
   else if (c.op == "level") { g_levelFrom = Sessions(); ogame->TriggerChangeLevel(zSTRING(c.a.c_str()), zSTRING(c.b.c_str())); }
   else if (c.op == "die") { if (oCNpc::player) { oCNpc::player->SetAttribute(NPC_ATR_HITPOINTS, 0); oCNpc::player->DoDie(nullptr); } }
   else if (c.op == "inventory") { if (oCNpc::player) { oCNpc::player->OpenInventory(0); oCNpc::player->CloseInventory(); } }
+  else if (c.op == "beam") { if (oCNpc::player) oCNpc::player->BeamTo(zSTRING(c.a.c_str())); }
+  else if (c.op == "sound") {
+    LARGE_INTEGER a, b, f;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&a);
+    zCSoundFX* s = zsound ? zsound->LoadSoundFX(zSTRING(c.a.c_str())) : nullptr;
+    int handle = s ? zsound->PlaySound(s, 0) : -1;
+    QueryPerformanceCounter(&b);
+    Diag::Log("SELFTEST sound %s: %.2f ms, handle %d", c.a.c_str(), (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart, handle);
+    if (s) s->Release();
+  }
+  else if (c.op == "sample") { if (atoi(c.a.c_str())) { SelfTest_SetProfiler(1); SelfTest_SetProfiler(0); Sampler::SlowFramesOnly(c.b == "slow"); Sampler::Begin(); } else Sampler::End("PLAY"); }
   else if (c.op == "lowmem") g_lowMemoryMB = atoi(c.a.c_str());
   else if (c.op == "crash") *(volatile int*)0 = 1;
   else if (c.op == "crashthread") CloseHandle(CreateThread(nullptr, 0, CrashThreadProc, nullptr, 0, nullptr));

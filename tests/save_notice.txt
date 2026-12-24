@@ -1,0 +1,10 @@
+# the sign in the corner: save, watch it, and a second save while the first sign is still visible
+load 17
+wait 200
+save 14
+wait 400
+save 13
+wait 90
+save 12
+wait 400
+quit

@@ -1,0 +1,31 @@
+# what makes single frames slow: jumps to places that are not loaded yet, then dialog lines, some of them twice
+stutter 25
+load 17
+wait 200
+beam PART1_LIGHTHOUSE_BEACH_01
+wait 300
+beam SILBACH_VILLAGE_01
+wait 300
+beam HARBOUR_01
+wait 300
+beam PART1_LIGHTHOUSE_BEACH_01
+wait 300
+sound DIA_BORIS_PQ106_BEGINNING_03_05.WAV
+wait 60
+sound DIA_LEXX_SQ207_FINISH_KUNO_PAY_15_01.WAV
+wait 60
+sound DIA_RODRIGO_DUELTRAIN_15_03.WAV
+wait 60
+sound DIA_EVA_HELLO_ATTEMPT_03_02.WAV
+wait 60
+sound DIA_NOTGER_PETZMASTER_05_04.WAV
+wait 60
+sound DIA_HERSHLIK_PQ104_YES_02_01.WAV
+wait 700
+sound DIA_BORIS_PQ106_BEGINNING_03_05.WAV
+wait 30
+sound DIA_LEXX_SQ207_FINISH_KUNO_PAY_15_01.WAV
+wait 30
+save 14
+wait 200
+quit

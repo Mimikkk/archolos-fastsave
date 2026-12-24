@@ -9,7 +9,7 @@ namespace Gothic_II_Addon {
   enum OptId { OPT_Keep, OPT_KeepLevel, OPT_Waypoints, OPT_FileRead, OPT_LineRead, OPT_StringMap, OPT_FileWrite, OPT_InfoSort,
                OPT_RayCache, OPT_GroundTrace, OPT_InvLoad, OPT_LightCache, OPT_Protect, OPT_LightPolys, OPT_WayLoad, OPT_RayTree, OPT_Heap, OPT_FileExists,
                OPT_ZoneSort, OPT_Buffer, OPT_VarReset, OPT_AniSearch, OPT_Words, OPT_NpcDelete, OPT_Routines,
-               OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_BackSave, OPT_COUNT };
+               OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_BackSave, OPT_LoadCopy, OPT_Monitors, OPT_NearWaypoint, OPT_COUNT };
   extern const char* const g_optKeys[OPT_COUNT];
   extern const char g_optLetters[OPT_COUNT + 1];
   extern int  g_optMode[OPT_COUNT];        // as configured
@@ -49,6 +49,8 @@ namespace Gothic_II_Addon {
     long logFast, logBad, lessBad;                   // log entries looked up, wrong name comparisons
     long meshFast, meshBad;                          // meshes that were already loaded
     long copySkipped, firesKept;                     // files not copied, fires not put out while saving
+    long copiesLater, copyWaitUs, devicesFast;       // files copied by the worker, time the main thread waited for it
+    long nearFast, nearBad;                          // nearest waypoint searches since the last session began
     long faults;                                     // engine errors reported during the session
   };
   extern Stats S;
@@ -92,6 +94,30 @@ namespace Gothic_II_Addon {
   void BackgroundSave_Wait();
   void BackgroundSave_OnFrame();
   void BackgroundSave_SetFallback(void (*saveAgain)(int slot));
+
+  // SaveNotice.cpp
+  extern bool g_saveNotice;
+  void SaveNotice_Begin();
+  void SaveNotice_Done();                  // the save is complete
+  void SaveNotice_Hide();
+  void SaveNotice_OnFrame();
+
+  // LoadCopy.cpp
+  void LoadCopy_Begin();
+  void LoadCopy_End();
+  void LoadCopy_Join();                    // before the files in "current" are opened
+  void LoadCopy_JoinFor(void* file);       // zFILE that is about to be opened: only waits if it is one of the copied files
+  bool LoadCopy_Collecting();
+  bool LoadCopy_Take(const std::string& from, const std::string& to);
+  void LoadCopy_SessionBegin();
+  void LoadCopy_SessionEnd();
+  void LoadCopy_WriteStats(FILE* f);
+
+  // Stutter.cpp
+  extern int g_stutterMs, g_soundCacheMB, g_soundCacheMs;
+  void Stutter_OnFrame(int sessions);
+  void Stutter_LogTotals();
+  void SoundCache_OnFrame();
 
   // Heap.cpp
   void Heap_EnterClone();

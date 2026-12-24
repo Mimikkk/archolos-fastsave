@@ -1,0 +1,29 @@
+# what makes frames slow while moving through places that were not loaded yet, with the sampling profiler
+opt FastNearestWaypoint 3
+opt FastProtect 3
+stutter 25
+load 17
+wait 200
+sample 1 slow
+beam TELEPORT_SILBACH
+wait 240
+beam PART15_VINEYARD_PATH_16
+wait 240
+beam PART8_MONASTERY_SHEEP_03
+wait 240
+beam SLUMS_PATH_152
+wait 240
+beam SLUMS_PATH_205
+wait 240
+beam HARBOUR_TAVERN_39
+wait 240
+beam HARBOUR_MARKETSTALL_01
+wait 240
+beam HARBOUR_PATH_434
+wait 240
+beam PART17_SWAMPBLOOD_13
+wait 240
+beam TELEPORT_SILBACH
+wait 240
+sample 0
+quit

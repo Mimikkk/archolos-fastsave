@@ -78,7 +78,7 @@ static auto Hook_Protect = Union::CreateHook(ProtectAddress(), &Protect_h, Union
 BOOL WINAPI Protect_h(void* p, SIZE_T n, DWORD prot, DWORD* old) {
   unsigned a = (unsigned)p, page = a & ~0xFFFu;
   bool onePage = n > 0 && n <= 0x1000 && ((a + (unsigned)n - 1) & ~0xFFFu) == page && page >= kDataBegin && page < kDataEnd;
-  if (onePage && prot == PAGE_EXECUTE_READWRITE && page == g_vpPage && old && Active(OPT_Protect)) {
+  if (onePage && prot == PAGE_EXECUTE_READWRITE && page == g_vpPage && old && g_optOn[OPT_Protect] && IsMainThread()) {
     S.protectSkipped++;
     if (g_optMode[OPT_Protect] != 3) { *old = PAGE_EXECUTE_READWRITE; return TRUE; }
     BOOL r = RealProtect(p, n, prot, old);

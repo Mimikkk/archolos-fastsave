@@ -37,6 +37,10 @@ static uint8_t* g_stackBuf = nullptr;
 using Key = std::vector<uint64_t>;
 static std::map<Key, uint32_t> g_samples;
 static uint32_t g_total = 0, g_failed = 0;
+// the frame that is running
+static volatile bool g_slowOnly = false;
+static std::vector<Key> g_frame;
+static SRWLOCK g_frameLock = SRWLOCK_INIT;
 
 struct ThreadTime { DWORD tid; uint64_t cpu100ns; };
 static std::vector<ThreadTime> g_t0;
@@ -122,8 +126,20 @@ static void TakeSample() {
     if (!kind) continue;
     key.push_back((uint64_t)v | ((uint64_t)(kind == 1 ? t : 0) << 32));
   }
-  g_samples[key]++;
   g_total++;
+  if (!g_slowOnly) { g_samples[key]++; return; }
+  AcquireSRWLockExclusive(&g_frameLock);
+  g_frame.push_back(std::move(key));
+  ReleaseSRWLockExclusive(&g_frameLock);
+}
+
+void SlowFramesOnly(bool on) { g_slowOnly = on; }
+void FrameDone(bool slow) {
+  if (!g_slowOnly || !g_active) return;
+  AcquireSRWLockExclusive(&g_frameLock);
+  if (slow) for (Key& k : g_frame) g_samples[k]++;
+  g_frame.clear();
+  ReleaseSRWLockExclusive(&g_frameLock);
 }
 
 static volatile LONG g_pending = 0;

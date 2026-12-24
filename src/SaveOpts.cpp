@@ -268,6 +268,15 @@ static bool WrittenLater(const char* path) {
 int __fastcall FileCopy_h(void*, void*, StringByValue, int);
 auto Hook_FileCopy = HOOK(0x004476D0, &FileCopy_h);
 int __fastcall FileCopy_h(void* file, void* edx, StringByValue target, int overwrite) {
+  if (LoadCopy_Collecting()) {
+    // the full Windows paths of both files
+    zFILE_FILE to(*(const zSTRING*)&target);
+    zSTRING source = ((zFILE_FILE*)file)->GetFullPath(), goal = to.GetFullPath();
+    std::string from = ZText(&source), into = ZText(&goal);
+    if (!LoadCopy_Take(from, into)) return Hook_FileCopy(file, edx, target, overwrite);
+    ((void(__thiscall*)(void*))0x00401160)(&target);
+    return 1;
+  }
   if (!g_copying || !Active(OPT_SaveCopy) || !WrittenLater(ZText(&target))) return Hook_FileCopy(file, edx, target, overwrite);
   g_skipped.push_back(ZText(&target));
   S.copySkipped++;

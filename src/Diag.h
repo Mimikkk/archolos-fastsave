@@ -1,6 +1,7 @@
 #pragma once
 #include <Windows.h>
 #include <string>
+#include <functional>
 
 // Always-on diagnostics. Everything lives in System\zFastSaveLoad\:
 //   zFastSaveLoad.log   one block per load / save, warnings, crash notices
@@ -13,6 +14,8 @@ namespace Diag {
   const std::string& Dir();
 
   void Log(const char* fmt, ...);        // one timestamped line
+  void Later(std::function<void()> work); // file I/O that the game must not wait for, in order, on a thread of its own
+  void FlushLater();                     // waits until all of it is done
   FILE* OpenLog();                       // for multi-line blocks
   void Crumb(const char* fmt, ...);      // breadcrumb only (cheap, no file I/O)
   void SetPhase(const char* fmt, ...);   // what the game is doing right now

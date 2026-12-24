@@ -28,6 +28,9 @@
 
 HOOKSPACE(zFastSaveLoad_Opt, GetGameVersion() == Engine_G2A && ZFSL_Active());
 
+#include <emmintrin.h>
+#include <algorithm>
+
 namespace Gothic_II_Addon {
 
 #define HOOK(addr, fn) (Diag::NoteHook(addr), Union::CreateHook(reinterpret_cast<void*>(addr), fn, Union::HookType::Hook_Detours))
@@ -48,7 +51,8 @@ static inline unsigned ZLen(const void* z) { return AT(const unsigned, z, 12); }
 struct WpCache { void* net = nullptr; void* head = nullptr; std::vector<void*> arr; long calls = 0; };
 static WpCache g_wp;
 
-static void WpInvalidate() { g_wp.net = nullptr; g_wp.arr.clear(); }
+static void NearInvalidate();
+static void WpInvalidate() { g_wp.net = nullptr; g_wp.arr.clear(); NearInvalidate(); }
 
 static void WpBuild(void* net) {
   g_wp.arr.clear();
@@ -89,6 +93,76 @@ void* __fastcall GetWaypoint_h(void* net, const void* name) {
       return c == 0 ? wp : nullptr;
     }
   }
+}
+
+// =====================================================================================================
+// FastNearestWaypoint - zCWayNet::GetNearestWaypoint (0x007AD660, __fastcall: ecx = this, edx = const zVEC3&)
+// NPCs and scripts ask for it all the time, and the original walks through all 18,159 waypoints: 4 % of the time while playing.
+// Here the coordinates are kept in arrays and compared four at a time. The few waypoints that are (nearly) the nearest are put
+// into a list of their own, in the same order, and the original chooses from it.
+//   net: +30 list; node: +04 waypoint, +08 next; waypoint: +44 position; distance = |dx| + |dy| + |dz|
+// =====================================================================================================
+struct NearNode { void* unused; void* waypoint; NearNode* next; };
+struct NearCache { void* net = nullptr; void* head = nullptr; DWORD built = 0; int count = 0; std::vector<float> x, y, z; std::vector<void*> wp; };
+static NearCache g_near;
+static void NearInvalidate() { g_near.net = nullptr; }
+
+static void NearBuild(void* net) {
+  NearCache& n = g_near;
+  n.x.clear(); n.y.clear(); n.z.clear(); n.wp.clear();
+  for (void* node = AT(void*, net, 0x30); node; node = AT(void*, node, 8)) {
+    void* wp = AT(void*, node, 4);
+    n.wp.push_back(wp);
+    n.x.push_back(AT(float, wp, 0x44)); n.y.push_back(AT(float, wp, 0x48)); n.z.push_back(AT(float, wp, 0x4C));
+  }
+  n.count = (int)n.wp.size();
+  // full groups of four: the padding is never the nearest
+  while (n.x.size() & 3) { n.x.push_back(1e30f); n.y.push_back(1e30f); n.z.push_back(1e30f); }
+  n.net = net; n.head = AT(void*, net, 0x30); n.built = GetTickCount();
+}
+
+void* __fastcall Nearest_h(void*, const float*);
+auto Hook_Nearest = HOOK(0x007AD660, &Nearest_h);
+void* __fastcall Nearest_h(void* net, const float* pos) {
+  // while a world is loaded, waypoints are still moved to the ground
+  if (!g_optOn[OPT_NearWaypoint] || !IsMainThread() || InSession() || !AT(void*, net, 0x30)) return Hook_Nearest(net, pos);
+  NearCache& n = g_near;
+  if (n.net != net || n.head != AT(void*, net, 0x30) || GetTickCount() - n.built > 2000) NearBuild(net);
+  const __m128 px = _mm_set1_ps(pos[0]), py = _mm_set1_ps(pos[1]), pz = _mm_set1_ps(pos[2]);
+  const __m128 abs = _mm_castsi128_ps(_mm_set1_epi32(0x7FFFFFFF));
+  auto distance = [&](int i) {
+    __m128 dx = _mm_and_ps(_mm_sub_ps(_mm_loadu_ps(&n.x[i]), px), abs);
+    __m128 dy = _mm_and_ps(_mm_sub_ps(_mm_loadu_ps(&n.y[i]), py), abs);
+    __m128 dz = _mm_and_ps(_mm_sub_ps(_mm_loadu_ps(&n.z[i]), pz), abs);
+    return _mm_add_ps(_mm_add_ps(dx, dy), dz);
+  };
+  const int size = (int)n.x.size();
+  __m128 best = _mm_set1_ps(3e38f);
+  for (int i = 0; i < size; i += 4) best = _mm_min_ps(best, distance(i));
+  float b[4];
+  _mm_storeu_ps(b, best);
+  const float least = (std::min)((std::min)(b[0], b[1]), (std::min)(b[2], b[3]));
+  // the original adds with another precision: everything within that error is a candidate
+  const __m128 limit = _mm_set1_ps(least * 1.00001f + 0.01f);
+  static std::vector<NearNode> nodes;
+  nodes.clear();
+  for (int i = 0; i < size; i += 4) {
+    int hit = _mm_movemask_ps(_mm_cmple_ps(distance(i), limit));
+    for (int k = 0; hit; k++, hit >>= 1) if ((hit & 1) && i + k < n.count) nodes.push_back({ nullptr, n.wp[i + k], nullptr });
+  }
+  if (nodes.empty()) return Hook_Nearest(net, pos);
+  for (size_t i = 0; i + 1 < nodes.size(); i++) nodes[i].next = &nodes[i + 1];
+  // a way net that only consists of the pointer to its list
+  void* fakeNet[0x34 / 4] = {};
+  fakeNet[0x30 / 4] = nodes.data();
+  void* found = Hook_Nearest(fakeNet, pos);
+  S.nearFast++;
+  if (g_optMode[OPT_NearWaypoint] == 3) {
+    void* real = Hook_Nearest(net, pos);
+    if (real != found && S.nearBad++ < 20) Diag::Log("!!! FastNearestWaypoint: another waypoint at %.1f %.1f %.1f", pos[0], pos[1], pos[2]);
+    return real;
+  }
+  return found;
 }
 
 // anything that may change the waypoint list drops the snapshot
@@ -242,7 +316,7 @@ auto Hook_VOpen1 = HOOK(0x00448D30, &VOpen1_h);
 int __fastcall VOpen1_h(void* f, void* e, const zSTRING& p, bool w) { RRelease(f); return Hook_VOpen1(f, e, p, w); }
 int __fastcall VOpen2_h(void*, void*, bool);
 auto Hook_VOpen2 = HOOK(0x00449120, &VOpen2_h);
-int __fastcall VOpen2_h(void* f, void* e, bool w) { RRelease(f); return Hook_VOpen2(f, e, w); }
+int __fastcall VOpen2_h(void* f, void* e, bool w) { LoadCopy_JoinFor(f); RRelease(f); return Hook_VOpen2(f, e, w); }
 
 // zCArchiverGeneric::RestoreStringEOL (0x00525300, __fastcall: ecx = archiver, edx = zSTRING&)
 // In ASCII file mode (binaryMode == 0, no cbuffer) it reads the line one byte per virtual Read call.
@@ -742,12 +816,13 @@ void __fastcall RemoveFromLists_h(void* world, void* vob) {
 }
 
 // =====================================================================================================
-void Opt_SessionBegin() { S = Stats{}; WorldOpts_SessionBegin(); LoopOpts_SessionBegin(); NpcOpts_SessionBegin(); SaveOpts_SessionBegin(); Heap_SessionBegin(); }
+void Opt_SessionBegin() { S = Stats{}; WorldOpts_SessionBegin(); LoopOpts_SessionBegin(); NpcOpts_SessionBegin(); SaveOpts_SessionBegin(); LoadCopy_SessionBegin(); Heap_SessionBegin(); }
 
 void Opt_SessionEnd() {
   WFlushAll();
   g_sm.clear();
   SaveOpts_SessionEnd();
+  LoadCopy_SessionEnd();
   Heap_SessionEnd();
 }
 
@@ -762,6 +837,7 @@ void Opt_WriteStats(FILE* f) {
   LoopOpts_WriteStats(f);
   NpcOpts_WriteStats(f);
   SaveOpts_WriteStats(f);
+  LoadCopy_WriteStats(f);
 }
 
 } // namespace Gothic_II_Addon

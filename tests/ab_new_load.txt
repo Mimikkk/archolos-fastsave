@@ -1,0 +1,40 @@
+# F12 with the load options of version 1.2 off / on alternately
+opt FastNameCompare 2
+opt FastMeshLookup 2
+opt FastLoadCopy 2
+opt FastMonitorLookup 2
+load 17
+wait 60
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+load 17
+wait 20
+quit

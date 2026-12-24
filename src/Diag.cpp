@@ -17,6 +17,8 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
+#include <vector>
+#include <functional>
 #include <ctime>
 #include <Union/Hook.h>
 #include "DevOverride.h"
@@ -57,7 +59,6 @@ struct State {
 static const DWORD kMagic = 0x4C53465A;   // "ZFSL"
 static State g_fallback;                  // used if the file cannot be mapped
 static State* g_st = &g_fallback;
-void EnterClone() { g_st = &g_fallback; }
 static void (*g_beforeExit)() = nullptr;
 void SetBeforeExit(void (*fn)()) { g_beforeExit = fn; }
 
@@ -79,16 +80,68 @@ void SetPhase(const char* fmt, ...) {
 }
 
 // ---------------------------------------------------------------- log
-FILE* OpenLog() { return g_dir.empty() ? nullptr : fopen((g_dir + "zFastSaveLoad.log").c_str(), "a"); }
+// The main thread only adds to this list. Without the thread (while the game starts, in a clone, after the end of the game)
+// everything is written at once.
+static SRWLOCK g_laterLock = SRWLOCK_INIT;
+static CONDITION_VARIABLE g_laterAdded = CONDITION_VARIABLE_INIT, g_laterDone = CONDITION_VARIABLE_INIT;
+static std::vector<std::function<void()>> g_later;
+static bool g_laterOn = false, g_laterBusy = false;
+
+static DWORD WINAPI LaterThread(void*) {
+  SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+  std::vector<std::function<void()>> work;
+  AcquireSRWLockExclusive(&g_laterLock);
+  for (;;) {
+    while (g_later.empty()) SleepConditionVariableSRW(&g_laterAdded, &g_laterLock, INFINITE, 0);
+    work.swap(g_later);
+    g_laterBusy = true;
+    ReleaseSRWLockExclusive(&g_laterLock);
+    for (auto& w : work) w();
+    work.clear();
+    AcquireSRWLockExclusive(&g_laterLock);
+    g_laterBusy = false;
+    WakeAllConditionVariable(&g_laterDone);
+  }
+}
+
+void Later(std::function<void()> work) {
+  if (!g_laterOn) { work(); return; }
+  AcquireSRWLockExclusive(&g_laterLock);
+  g_later.push_back(std::move(work));
+  ReleaseSRWLockExclusive(&g_laterLock);
+  WakeConditionVariable(&g_laterAdded);
+}
+
+void FlushLater() {
+  if (!g_laterOn) return;
+  AcquireSRWLockExclusive(&g_laterLock);
+  // a crash of the writer itself must not hang the game
+  for (int i = 0; i < 20 && (g_laterBusy || !g_later.empty()); i++) SleepConditionVariableSRW(&g_laterDone, &g_laterLock, 100, 0);
+  ReleaseSRWLockExclusive(&g_laterLock);
+}
+
+void EnterClone() { g_st = &g_fallback; g_laterOn = false; }
+static void StartLater() { if (HANDLE t = CreateThread(nullptr, 0, LaterThread, nullptr, 0, nullptr)) { CloseHandle(t); g_laterOn = true; } }
+
+// for blocks: everything that was logged before comes first
+FILE* OpenLog() { FlushLater(); return g_dir.empty() ? nullptr : fopen((g_dir + "zFastSaveLoad.log").c_str(), "a"); }
 
 void Log(const char* fmt, ...) {
-  FILE* f = OpenLog();
-  if (!f) return;
+  if (g_dir.empty()) return;
+  char text[4096];
   SYSTEMTIME st; GetLocalTime(&st);
-  fprintf(f, "%02d:%02d:%02d  ", st.wHour, st.wMinute, st.wSecond);
-  va_list a; va_start(a, fmt); vfprintf(f, fmt, a); va_end(a);
-  fputc('\n', f);
-  fclose(f);
+  int n = sprintf(text, "%02d:%02d:%02d  ", st.wHour, st.wMinute, st.wSecond);
+  va_list a; va_start(a, fmt); _vsnprintf(text + n, sizeof(text) - n - 2, fmt, a); va_end(a);
+  text[sizeof(text) - 2] = 0;
+  std::string line = std::string(text) + "\n";
+  Later([line] {
+    FILE* f = fopen((g_dir + "zFastSaveLoad.log").c_str(), "a");
+    if (!f) return;
+    fputs(line.c_str(), f);
+    fclose(f);
+  });
+  // real problems may be followed by a crash
+  if (strncmp(text + n, "!!!", 3) == 0) FlushLater();
 }
 
 static void PrintCrumbs(FILE* f, const State& s) {
@@ -400,6 +453,8 @@ void __fastcall GmDone_h(void* self, void* edx) {
   SetPhase("shutting down");
   CleanExit("CGameManager::Done");
   Log("game closed by the player");
+  FlushLater();
+  g_laterOn = false;
   Hook_GmDone(self, edx);
 }
 
@@ -524,6 +579,7 @@ void LateInit() {
   if (g_unclean) if (HANDLE t = CreateThread(nullptr, 0, PreviousRunThread, nullptr, 0, nullptr)) CloseHandle(t);
   g_prevFilter = SetUnhandledExceptionFilter(TopFilter);
   if (g_prevFilter == TopFilter) g_prevFilter = nullptr;
+  StartLater();
 }
 
 } // namespace Diag

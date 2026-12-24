@@ -133,6 +133,8 @@ bool BackgroundSave_Start(int slot, void (*work)(void*), void* arg) {
   if (!g_user[0] && !Hook_UserName(g_user, &size)) return false;
   if (g_note) g_note->text[0] = 0;
   CopyShared();
+  // the writer thread must not hold a lock at the moment of the copy
+  Diag::FlushLater();
   CloneInfo info{};
   info.length = sizeof(info);
   LONG status = clone(0, nullptr, nullptr, nullptr, &info);
@@ -152,6 +154,7 @@ bool BackgroundSave_Start(int slot, void (*work)(void*), void* arg) {
   g_process = info.process;
   g_slot = slot;
   g_started = GetTickCount();
+  SaveNotice_Begin();
   return true;
 }
 
@@ -162,7 +165,7 @@ static void Finish(bool hung) {
   GetExitCodeProcess(g_process, &code);
   CloseHandle(g_process);
   g_process = nullptr;
-  if (code == kDone) { Diag::Log("save slot %d was written in the background, done after %lu ms", g_slot, ms); return; }
+  if (code == kDone) { SaveNotice_Done(); Diag::Log("save slot %d was written in the background, done after %lu ms", g_slot, ms); return; }
   Diag::Log("!!! BackgroundSave: the save of slot %d %s (exit code %lX after %lu ms), saving again in the normal way", g_slot, hung ? "hung" : "failed", code, ms);
   if (g_note && g_note->text[0]) Diag::Log("    %s", g_note->text);
   if (g_saveAgain) g_saveAgain(g_slot);

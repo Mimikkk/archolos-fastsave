@@ -1,0 +1,15 @@
+# five F12 loads with the sampling profiler
+load 17
+wait 60
+profile 1
+load 17
+wait 30
+load 17
+wait 30
+load 17
+wait 30
+load 17
+wait 30
+load 17
+wait 30
+quit

@@ -38,12 +38,13 @@ bool g_optOn[OPT_COUNT] = {};
 const char* const g_optKeys[OPT_COUNT] = { "KeepResources", "KeepResourcesOnChangeLevel", "FastWaypoints", "FastFileRead", "FastLineRead", "FastStringMap", "FastFileWrite", "FastInfoSort",
                                             "FastRayCacheList", "FastGroundTraces", "FastInventoryLoad", "FastLightCache", "FastProtect", "FastLightPolys", "FastWaypointLoad", "FastRayTree", "FastHeap", "FastFileExists",
                                             "FastZoneSort", "FastBufferRead", "FastVarReset", "FastAniSearch", "FastWords", "FastNpcDelete", "FastRoutines",
-                                            "FastBufferWrite", "FastLogSave", "FastNameCompare", "FastMeshLookup", "FastSaveCopy", "FastFireSave", "BackgroundSave" };
-const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfw";
+                                            "FastBufferWrite", "FastLogSave", "FastNameCompare", "FastMeshLookup", "FastSaveCopy", "FastFireSave", "BackgroundSave",
+                                            "FastLoadCopy", "FastMonitorLookup", "FastNearestWaypoint" };
+const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpq";
 // Off by default: KeepResources (about 1 % faster F12, within the noise, for 13,800 held references), KeepResourcesOnChangeLevel
 // (no gain, more memory), FastWaypoints (KmLib.dll answers these lookups before us), FastFileWrite (3 writes per save).
 static const int g_optDefault[OPT_COUNT] = { 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                                            1, 1, 1, 1, 1, 1, 1 };
+                                            1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 int g_optMode[OPT_COUNT] = {};
 static int g_profLevel = 0;              // 0 = off, 1 = sampling profiler + per-vob call tree entries
 static int g_keepMinFreeMB = 1200;       // KeepResources is skipped when less address space than this is free
@@ -86,24 +87,30 @@ static void FlushRow() {
   g_row.open = false;
   static const char* header = "time,version,kind,slot,world,opts,total_ms,main_mcycles,first_frame_ms,worst_frame_ms,slow_frames,frames,private_mb_before,private_mb_after,min_free_va_mb,"
     "kept,kept_unused,read_served,read_fills,read_badpos,lines_fast,lines_checked,lines_bad,waypoints,map_fast,map_bad,write_buffered,write_failed,dialogs,dialog_order,rays_fast,trace_hits,trace_misses,trace_bad,inv_fast,inv_slow,inv_bad,cache_skipped,cache_bad,protect_skipped,protect_bad,lights_known,lights_new,lights_bad,ways_fast,ways,way_order,trees_fast,trees_bad,heap_served,heap_mb,heap_bad,exists_fast,exists_missing,exists_bad,zone_sorts,zones_bad,buffer_lines,buffer_bad,var_resets,vars_bad,ani_searches,anis_bad,words,words_bad,npcs_asleep,npcs_bad,routines_fast,routines_bad,buffer_writes,buffer_writes_bad,log_fast,log_bad,compare_bad,mesh_fast,mesh_bad,copy_skipped,fires_kept,engine_errors\n";
-  std::string path = Diag::Dir() + "metrics.csv";
-  bool fresh = true;
-  if (FILE* f = fopen(path.c_str(), "r")) {
-    char line[2048] = {};
-    fresh = !fgets(line, sizeof(line), f) || strcmp(line, header) != 0;
-    fclose(f);
-    if (fresh && line[0]) MoveFileExA(path.c_str(), (path + ".old").c_str(), MOVEFILE_REPLACE_EXISTING);   // other columns: start over
-  }
-  FILE* f = fopen(path.c_str(), "a");
-  if (!f) return;
-  if (fresh) fputs(header, f);
   const Row& r = g_row; const Stats& s = r.st;
-  fprintf(f, "%s,%s,%s,%d,%s,%s,%.1f,%.0f,%.1f,%.1f,%d,%d,%u,%u,%u,%d,%d,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%08X,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%08X,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld\n",
+  char text[2048];
+  _snprintf(text, sizeof(text) - 1, "%s,%s,%s,%d,%s,%s,%.1f,%.0f,%.1f,%.1f,%d,%d,%u,%u,%u,%d,%d,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%08X,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%08X,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld\n",
           r.local.c_str(), ZFSL_VERSION, KindName(r.kind), r.slot, r.world.c_str(), r.opts.c_str(), r.totalMs, r.mcycles, r.firstFrameMs, r.worstFrameMs, r.slowFrames, r.frames,
           r.privBefore, r.privAfter, r.minFreeVA, r.kept, r.keepUnused, s.readServed, s.readFills, s.readPosBad, s.lineFast, s.lineChecked, s.lineBad,
           s.fastWp, s.mapFast, s.mapBad, s.writeBuffered, s.writeBad, s.infoCount, s.infoHash, s.rayFast, s.traceHit, s.traceMiss, s.traceBad, s.invFast, s.invSlow, s.invBad,
           s.cacheSkipped, s.cacheBad, s.protectSkipped, s.protectBad, s.lightKnown, s.lightNew, s.lightBad, s.wayFast, s.wayCount, s.wayHash, s.treeFast, s.treeBad, s.heapServed, s.heapMB, s.heapBad, s.existFast, s.existMiss, s.existBad, s.zoneSorts, s.zoneBad, s.bufLines, s.bitBad, s.varResets, s.varBad, s.aniFast, s.aniBad, s.words, s.wordBad, s.npcAsleep, s.npcBad, s.rtnFast, s.rtnBad, s.bitWrites, s.bitWriteBad, s.logFast, s.logBad, s.lessBad, s.meshFast, s.meshBad, s.copySkipped, s.firesKept, s.faults);
-  fclose(f);
+  text[sizeof(text) - 1] = 0;
+  std::string line = text, path = Diag::Dir() + "metrics.csv";
+  Diag::Later([line, path] {
+    bool fresh = true;
+    if (FILE* f = fopen(path.c_str(), "r")) {
+      char first[2048] = {};
+      fresh = !fgets(first, sizeof(first), f) || strcmp(first, header) != 0;
+      fclose(f);
+      // other columns: start over
+      if (fresh && first[0]) MoveFileExA(path.c_str(), (path + ".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
+    FILE* f = fopen(path.c_str(), "a");
+    if (!f) return;
+    if (fresh) fputs(header, f);
+    fputs(line.c_str(), f);
+    fclose(f);
+  });
 }
 
 // ---------------------------------------------------------------- call tree (one line per engine step in the log)
@@ -317,15 +324,24 @@ static void SaveAgain(int slot) {
 void __fastcall WriteSavegame_h(oCGame* self, void* edx, int slot, int globals) {
   BackgroundSave_Wait();
   bool root = SessionBegin(K_SAVE, slot, "");
-  if (!root || !SaveInBackground(self, slot, globals)) { TreeScope s("oCGame::WriteSavegame"); Hook_WriteSavegame(self, edx, slot, globals); }
+  if (!root || !SaveInBackground(self, slot, globals)) {
+    { TreeScope s("oCGame::WriteSavegame"); Hook_WriteSavegame(self, edx, slot, globals); }
+    if (root && !InClone()) { SaveNotice_Begin(); SaveNotice_Done(); }
+  }
   if (root) SessionEnd();
 }
+
+// CGameManager::Write_Savegame draws a frame for the picture of the save
+void __fastcall MenuSave_h(void*, void*, int);
+auto Hook_MenuSave = HOOK(0x0042A2D0, &MenuSave_h);
+void __fastcall MenuSave_h(void* self, void* edx, int slot) { SaveNotice_Hide(); Hook_MenuSave(self, edx, slot); }
 
 void __fastcall LoadSavegame_h(oCGame*, void*, int, int);
 auto Hook_LoadSavegame = HOOK(0x006C67D0, &LoadSavegame_h);
 void __fastcall LoadSavegame_h(oCGame* self, void* edx, int slot, int globals) {
   BackgroundSave_Wait();
   bool root = SessionBegin(K_LOAD, slot, "");
+  SaveNotice_Hide();
   if (root) KeepResources(OPT_Keep);
   { TreeScope s("oCGame::LoadSavegame"); Hook_LoadSavegame(self, edx, slot, globals); }
   if (root) { ReleaseResources(); SessionEnd(); }
@@ -345,6 +361,7 @@ auto Hook_ChangeLevel = HOOK(0x006C7290, &ChangeLevel_h);
 void __fastcall ChangeLevel_h(oCGame* self, void* edx, const zSTRING& lvl, const zSTRING& wp) {
   BackgroundSave_Wait();
   bool root = SessionBegin(K_LEVEL, -1, Z(lvl));
+  SaveNotice_Hide();
   if (root) KeepResources(OPT_KeepLevel);
   { TreeScope s("oCGame::ChangeLevel", Z(lvl)); Hook_ChangeLevel(self, edx, lvl, wp); }
   if (root) { ReleaseResources(); SessionEnd(); }
@@ -393,7 +410,14 @@ void __fastcall CopyFromCurrent_h(void* self, void* edx, int slot) {
   Hook_CopyFromCurrent(self, edx, slot);
   SaveOpts_CopyEnd();
 }
-TREE_V1(0x00439310, CopyToCurrent, "oCSavegameManager::CopyToCurrent", int)
+void __fastcall CopyToCurrent_h(void*, void*, int);
+auto Hook_CopyToCurrent = HOOK(0x00439310, &CopyToCurrent_h);
+void __fastcall CopyToCurrent_h(void* self, void* edx, int slot) {
+  TreeScope s("oCSavegameManager::CopyToCurrent");
+  LoadCopy_Begin();
+  Hook_CopyToCurrent(self, edx, slot);
+  LoadCopy_End();
+}
 TREE_V0(0x00439670, ClearCurrent, "oCSavegameManager::ClearCurrent")
 TREE_V1(0x004370F0, UpdateThumbPic, "oCSavegameInfo::UpdateThumbPic", void*)
 TREE_V0(0x00663640, LogArchive, "oCLogManager::Archive")
@@ -427,7 +451,7 @@ int __fastcall oLoadWorld_h(void* self, void* edx, const zSTRING& n, int m) { Tr
 
 int __fastcall zLoadWorld_h(void*, void*, const zSTRING&, int);
 auto Hook_zLoadWorld = HOOK(0x006270D0, &zLoadWorld_h);
-int __fastcall zLoadWorld_h(void* self, void* edx, const zSTRING& n, int m) { TreeScope s("zCWorld::LoadWorld", Z(n)); return Hook_zLoadWorld(self, edx, n, m); }
+int __fastcall zLoadWorld_h(void* self, void* edx, const zSTRING& n, int m) { LoadCopy_Join(); TreeScope s("zCWorld::LoadWorld", Z(n)); return Hook_zLoadWorld(self, edx, n, m); }
 
 int __fastcall LoadBspTree_h(void*, void*, void*, int);
 auto Hook_LoadBspTree = HOOK(0x006262A0, &LoadBspTree_h);
@@ -476,6 +500,9 @@ void __fastcall Render_h(void* self, void* edx) {
   Diag::LateInit();
   if (SelfTest_Active()) SelfTest_OnFrame();
   Fixes_OnFrame();
+  Stutter_OnFrame(g_sessionCount);
+  SoundCache_OnFrame();
+  SaveNotice_OnFrame();
   BackgroundSave_OnFrame();
   if (!g_row.open || g_kind != K_NONE) { Hook_Render(self, edx); return; }
   // frames after a load: the first one contains the engine's fixed precache wait, later ones show lazy loading
@@ -519,6 +546,10 @@ static void EnsureConfigured() {
     g_profLevel = ini("Profiler", 0);
     g_keepMinFreeMB = ini("KeepResourcesMinFreeMB", 1200);
     g_lowMemoryMB = ini("LowMemoryWarningMB", 250);
+    g_stutterMs = ini("StutterLogMs", 0);
+    g_saveNotice = ini("SaveNotice", 1) != 0;
+    g_soundCacheMB = ini("SoundCacheMB", 100);
+    g_soundCacheMs = ini("SoundCacheMs", 600000);
     g_fixSkyCrash = ini("FixSkyCrash", 1) != 0;
     for (int i = 0; i < OPT_COUNT; i++) { g_optMode[i] = ini(g_optKeys[i], g_optDefault[i]); g_optOn[i] = g_optMode[i] != 0; }
   }
@@ -541,7 +572,7 @@ static void Attach() {
   Diag::Init(dir + "zFastSaveLoad\\", ZFSL_VERSION);
   Diag::SetReportExtra(&ReportExtra);
   BackgroundSave_SetFallback(&SaveAgain);
-  Diag::SetBeforeExit(&BackgroundSave_Wait);
+  Diag::SetBeforeExit([] { BackgroundSave_Wait(); Stutter_LogTotals(); });
   // zoptions does not exist yet: read the ini directly, so read-ahead already works while the game starts
   g_profLevel = GetPrivateProfileIntA("ZFASTSAVELOAD", "Profiler", 0, ini.c_str());
   for (int i = 0; i < OPT_COUNT; i++) {
