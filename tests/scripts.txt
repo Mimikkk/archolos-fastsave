@@ -1,0 +1,77 @@
+# do the optimizations change the scripts? Dumps of all variables and code, directly after a load and 250 frames later,
+# all options off (o1, o2), on (n1..n3), after a level change there and back (oL, nL), and after dying (nD)
+load 17
+wait 200
+opts 0
+load 17
+scripts o1a
+wait 250
+scripts o1b
+load 17
+scripts o2a
+wait 250
+scripts o2b
+load 17
+scripts o3a
+wait 250
+scripts o3b
+opts 1
+opt KeepResources 0
+opt KeepResourcesOnChangeLevel 0
+load 17
+scripts n1a
+wait 250
+scripts n1b
+load 17
+scripts n2a
+wait 250
+scripts n2b
+load 17
+scripts n3a
+wait 250
+scripts n3b
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 100
+scripts nLa
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts nLb
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 100
+scripts mLa
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts mLb
+opts 0
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 100
+scripts oLa
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts oLb
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 100
+scripts pLa
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts pLb
+opts 1
+opt KeepResources 0
+opt KeepResourcesOnChangeLevel 0
+load 17
+wait 100
+die
+wait 100
+load 17
+scripts nDa
+wait 250
+scripts nDb
+quit

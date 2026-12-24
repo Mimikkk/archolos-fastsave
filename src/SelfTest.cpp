@@ -14,6 +14,8 @@
 //   sound NAME               loads a sound file like a dialog does, and logs the time
 //   lowmem N                 sets LowMemoryWarningMB
 //   opts V                   set every optimization to V (0 / 1); opt KEY V sets a single one
+//   scripts NAME             writes the state of the scripts to zFastSaveLoad\scripts\NAME.txt: every variable, the byte code
+//                            and the machine code of the game, which scripts patch. Directly after a load: in the same frame
 //   profile 0|1              sampling profiler
 //   sample 1 / sample 0      sampling profiler while playing; "sample 1 slow" keeps only frames slower than "stutter"
 //   log TEXT                 note in the log
@@ -74,6 +76,40 @@ static bool Configure(const Cmd& c) {        // commands that need no running ga
   return true;
 }
 
+// The state of the scripts as text, to compare it between two loads (tools\samescripts.py)
+static void DumpScripts(const std::string& name) {
+  CreateDirectoryA("zFastSaveLoad", nullptr);
+  CreateDirectoryA("zFastSaveLoad\\scripts", nullptr);
+  const std::string path = "zFastSaveLoad\\scripts\\" + name;
+  FILE* f = fopen((path + ".txt").c_str(), "wb");
+  if (!f || !parser) { Diag::Log("!!! SELFTEST scripts: cannot write %s", path.c_str()); if (f) fclose(f); return; }
+  auto& table = parser->symtab.table;
+  for (int i = 0; i < table.GetNum(); i++) {
+    zCPar_Symbol* s = table[i];
+    // variables of classes have no value of their own
+    if (!s || (s->flags & 4)) continue;
+    fprintf(f, "%d %s %d %d:", i, s->name.ToChar() ? s->name.ToChar() : "", (int)s->type, (int)s->flags);
+    const int n = s->ele;
+    if (s->type == 1 || s->type == 2) for (int k = 0; k < n; k++) fprintf(f, " %08X", n <= 1 ? s->single_intdata : s->intdata ? s->intdata[k] : 0);
+    else if (s->type == 3) {
+      for (int k = 0; k < n && s->stringdata; k++) {
+        const char* c = s->stringdata[k].ToChar();
+        fputs(" \"", f);
+        for (; c && *c; c++) { if ((unsigned char)*c < 32) fprintf(f, "\\%02X", (unsigned char)*c); else fputc(*c, f); }
+        fputc('"', f);
+      }
+    }
+    else if (s->type == 7) fprintf(f, " instance %s position %d", s->offset ? "set" : "empty", s->single_intdata);
+    else fprintf(f, " %d", s->single_intdata);
+    fputc('\n', f);
+  }
+  fclose(f);
+  if (FILE* b = fopen((path + ".code").c_str(), "wb")) { fwrite(parser->stack.stack, 1, parser->stack.stacksize, b); fclose(b); }
+  // machine code of Gothic2.exe
+  if (FILE* b = fopen((path + ".text").c_str(), "wb")) { fwrite((void*)0x401000, 1, 0x82E000 - 0x401000, b); fclose(b); }
+  Diag::Log("SELFTEST scripts %s: %d symbols, %d bytes of code", name.c_str(), table.GetNum(), parser->stack.stacksize);
+}
+
 static void Quit() {
   FinishRow();
   gameMan->exitGame = TRUE; gameMan->exitSession = TRUE;
@@ -104,7 +140,8 @@ void SelfTest_OnFrame() {
 }
 
 static void RunCommands() {
-  if (g_wait > 0) { g_wait--; return; }
+  // frames that the game calculates after a load without showing them do not count (+144, see WarmUp in Plugin.cpp)
+  if (g_wait > 0) { if (!ogame || !*(int*)((char*)ogame + 0x144)) g_wait--; return; }
   if (g_levelFrom >= 0) {
     if (Sessions() == g_levelFrom) return;     // level change still pending
     g_levelFrom = -1;
@@ -112,7 +149,8 @@ static void RunCommands() {
   while (g_pc < g_cmds.size()) {
     if (Configure(g_cmds[g_pc])) { g_pc++; continue; }
     const std::string op = g_cmds[g_pc].op;
-    bool loadThenSave = op == "load" && g_pc + 1 < g_cmds.size() && g_cmds[g_pc + 1].op == "rawsave";
+    if (op == "scripts") { DumpScripts(g_cmds[g_pc++].a); continue; }
+    bool loadThenSave = op == "load" && g_pc + 1 < g_cmds.size() && (g_cmds[g_pc + 1].op == "rawsave" || g_cmds[g_pc + 1].op == "scripts");
     if (op != "rawsave" && !loadThenSave) break;
     int slot = atoi(g_cmds[g_pc++].a.c_str());
     Diag::Log("SELFTEST %s %d", op.c_str(), slot);

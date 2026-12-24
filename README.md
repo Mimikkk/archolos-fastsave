@@ -63,7 +63,7 @@ Version 1.3 against 1.2 on the same laptop, both run alternately three times (me
 | Level change to the mainland | 4.6 s | 2.2 s |
 | Level change to the sewers | 0.86 s | 0.80 s |
 
-After 1.3 (not released yet): time from the start of the load until the first picture of the world. "Without" is the same build
+Version 1.4: time from the start of the load until the first picture of the world. "Without" is the same build
 with `FastFirstPicture`, `FastKeepObjects` and `FastConcat` switched off. Run alternately three times (median):
 
 | | Without | With |
@@ -173,6 +173,8 @@ A crash while the plugins are still being loaded, before the log is open, is not
 | `heap.txt` | Memory safety: looks for writes to freed blocks while dying, loading and changing levels |
 | `verify.txt`, `levels.txt` | Compares fast and original results: menu load, F12, sewers, silver mine, Volfzacke's world |
 | `loaded_state.txt` | Whether the loaded world is the same with options off and on; evaluate with `tools\savecmp.py` |
+| `scripts.txt`, `scripts_levels.txt` | Whether the scripts are the same with the options off and on: all 234,000 variables, the byte code and the machine code of the game; compare with `tools\samescripts.py` |
+| `marathon.txt` | 115 loads, saves and level changes in a row, with dying in between |
 | `keep_state.txt` | Whether a world with kept objects is the same as one that was read completely; compare with `toolssameobjects.py` |
 | `f12_ab.txt`, `levels_ab.txt`, `keep.txt` | Timings with options off and on |
 | `save_verify.txt` | The save options against the original, and the same moment saved with the options off and on; compare with `tools\samesave.py` |
@@ -181,7 +183,8 @@ A crash while the plugins are still being loaded, before the log is open, is not
 | `stutter.txt`, `stutter_places.txt` | What makes single frames slow |
 | `play_off.txt`, `play_on.txt`, `ab_new_load.txt`, `ab_loadcopy.txt` | Timings with options off and on |
 | `bench.txt` | Menu load, F12, level changes and a save, to compare two versions |
-| `rank.txt` | Profiles for `toolsank.py`, which ranks where the time of a load goes |
+| `rank.txt` | Profiles for `tools
+ank.py`, which ranks where the time of a load goes |
 | `level_verify.txt`, `cache_verify.txt`, `heap17.txt` | World lists, the world cache file and the own heap against the original |
 | `memory_off.txt` | Memory over several level changes with options off |
 | `crash_main.txt`, `crash_thread.txt` | Crash reports (run with `-ExpectCrash`). The game's crash window overwrites the clipboard |

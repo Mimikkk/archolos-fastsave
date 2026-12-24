@@ -1,0 +1,336 @@
+# a long evening with the default settings: 60 times dying, saving, loading, changing the level, moving far away
+load 17
+wait 100
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+inventory
+wait 10
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 60
+save 13
+wait 20
+load 13
+wait 40
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+inventory
+wait 10
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+inventory
+wait 10
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 60
+save 13
+wait 20
+load 13
+wait 40
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+inventory
+wait 10
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 60
+save 13
+wait 20
+load 13
+wait 40
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 60
+inventory
+wait 10
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+inventory
+wait 10
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 60
+save 13
+wait 20
+load 13
+wait 40
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+inventory
+wait 10
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+inventory
+wait 10
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 60
+save 13
+wait 20
+load 13
+wait 40
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+inventory
+wait 10
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 60
+save 13
+wait 20
+load 13
+wait 40
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 60
+inventory
+wait 10
+die
+wait 40
+load 17
+wait 60
+die
+wait 40
+load 17
+wait 60
+save 14
+wait 30
+die
+wait 40
+load 14
+wait 60
+quit

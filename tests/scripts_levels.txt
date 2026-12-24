@@ -1,0 +1,146 @@
+# like scripts.txt: level changes and dying, with the options off (o) and on (n). x = on without FastFirstPicture
+load 17
+wait 100
+opts 0
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 200
+scripts o1La
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts o1Lb
+wait 700
+scripts o1Lc
+load 17
+wait 100
+die
+wait 100
+load 17
+scripts o1Da
+wait 250
+scripts o1Db
+opts 1
+opt KeepResources 0
+opt KeepResourcesOnChangeLevel 0
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 200
+scripts n1La
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts n1Lb
+wait 700
+scripts n1Lc
+load 17
+wait 100
+die
+wait 100
+load 17
+scripts n1Da
+wait 250
+scripts n1Db
+opts 1
+opt KeepResources 0
+opt KeepResourcesOnChangeLevel 0
+opt FastFirstPicture 0
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 200
+scripts x1La
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts x1Lb
+wait 700
+scripts x1Lc
+load 17
+wait 100
+die
+wait 100
+load 17
+scripts x1Da
+wait 250
+scripts x1Db
+opts 0
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 200
+scripts o2La
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts o2Lb
+wait 700
+scripts o2Lc
+load 17
+wait 100
+die
+wait 100
+load 17
+scripts o2Da
+wait 250
+scripts o2Db
+opts 1
+opt KeepResources 0
+opt KeepResourcesOnChangeLevel 0
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 200
+scripts n2La
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts n2Lb
+wait 700
+scripts n2Lc
+load 17
+wait 100
+die
+wait 100
+load 17
+scripts n2Da
+wait 250
+scripts n2Db
+opts 0
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 200
+scripts o3La
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts o3Lb
+wait 700
+scripts o3Lc
+load 17
+wait 100
+die
+wait 100
+load 17
+scripts o3Da
+wait 250
+scripts o3Db
+opts 1
+opt KeepResources 0
+opt KeepResourcesOnChangeLevel 0
+load 17
+wait 50
+level ARCHOLOS_SEWERS.ZEN SEWERS_2_START
+wait 200
+scripts n3La
+level ARCHOLOS_MAINLAND.ZEN PART1_LIGHTHOUSE_BEACH_01
+wait 100
+scripts n3Lb
+wait 700
+scripts n3Lc
+load 17
+wait 100
+die
+wait 100
+load 17
+scripts n3Da
+wait 250
+scripts n3Db
+quit
