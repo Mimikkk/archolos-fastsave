@@ -82,6 +82,7 @@ static int Listed(void* world, void* vob) {
 void __fastcall InsertInLists_h(void*, void*);
 auto Hook_InsertInLists = HOOK(0x007808B0, &InsertInLists_h);
 void __fastcall InsertInLists_h(void* world, void* vob) {
+  if (IsMainThread()) ListNotes_Add(world, vob);
   if (!g_disposing || !vob || !Active(OPT_NpcDelete) || !AT(void*, AT(char*, world, 0x6284), 8)) { g_listedReady = false; Hook_InsertInLists(world, vob); return; }
   if (!g_listedReady) {
     g_listedReady = true; g_listed.clear(); g_listed.reserve(30000);
@@ -375,6 +376,7 @@ void __fastcall ReadRoutine_h(void* man, void* edx, void* arc, void* npc) { if (
 void __fastcall DisposeVobsN_h(void*, void*);
 auto Hook_DisposeVobsN = HOOK(0x00780BD0, &DisposeVobsN_h);
 void __fastcall DisposeVobsN_h(void* world, void* edx) {
+  ListNotes_Clear();
   bool m = IsMainThread();
   if (m) { g_disposing++; g_listedReady = false; B.ready = false; }
   Hook_DisposeVobsN(world, edx);

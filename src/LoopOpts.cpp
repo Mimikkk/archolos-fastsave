@@ -20,6 +20,7 @@
 #include <cstdint>
 #include "Common.h"
 #include "Diag.h"
+#include "Text.h"
 
 HOOKSPACE(zFastSaveLoad_Loop, GetGameVersion() == Engine_G2A && ZFSL_Active());
 
@@ -178,6 +179,19 @@ void __fastcall ArcLine_h(void* arc, void* str) {
   if (!AT(int, arc, 0x24) || !buf || !Active(OPT_Buffer) || (AT(unsigned, buf, 0x10) & 7) || AT(unsigned, buf, 0x10) >> 3 != AT(unsigned, buf, 0xC)) { Hook_ArcLine(arc, str); return; }
   static std::string acc;                               // main thread only
   const char* data = AT(const char*, buf, 8);
+  const bool binary = AT(int, arc, 0x3C) != 0;
+  if (g_optMode[OPT_Buffer] != 3) {
+    const char* p = data + AT(unsigned, buf, 0xC);
+    if (!binary) while (*p == 0x09) p++;
+    const char* stop = FindSpecial(p, binary);
+    if (stop - p < 5000 && (binary || *stop == 0x0A || *stop == 0x0D)) {
+      SetText(str, p, (unsigned)(stop - p));
+      S.bufLines++;
+      const unsigned next = (unsigned)(stop + 1 - data);
+      AT(unsigned, buf, 0x10) = next * 8; AT(unsigned, buf, 0xC) = next;
+      return;
+    }
+  }
   unsigned end = (unsigned)(BufferLine(data + AT(unsigned, buf, 0xC), AT(int, arc, 0x3C) != 0, acc) - data);
   S.bufLines++;
   if (g_optMode[OPT_Buffer] == 3) {
@@ -196,6 +210,8 @@ void __fastcall ArcLine_h(void* arc, void* str) {
 //   parser: +10 symbol table { +08 symbols, +10 count }; list: { indices, alloc, count }
 //   symbol: +1C object, +20 bits 12-15 type (7 = instance)
 // =====================================================================================================
+struct VarTable { const int* idx = nullptr; int n = 0; char** syms = nullptr; std::vector<void**> vars; };
+static bool g_varsStale = false;
 void __fastcall VarReset_h(void*, void*, void*, void*);
 auto Hook_VarReset = HOOK(0x00796BC0, &VarReset_h);
 void __fastcall VarReset_h(void* parser, void* edx, void* list, void* object) {
@@ -220,11 +236,19 @@ void __fastcall VarReset_h(void* parser, void* edx, void* list, void* object) {
     }
     return;
   }
-  for (int i = 0; i < n; i++) {
-    if (idx[i] < 0 || idx[i] >= count) continue;
-    char* s = syms[idx[i]];
-    if (s && AT(void*, s, 0x1C) == object && (AT(unsigned, s, 0x20) & 0xF000) == 0x7000) AT(void*, s, 0x1C) = nullptr;
+  // The addresses of the variables of every class are kept for the session: one memory access per variable instead of four.
+  static std::unordered_map<void*, VarTable> tables;
+  if (g_varsStale) { g_varsStale = false; tables.clear(); }
+  VarTable& t = tables[list];
+  if (t.idx != idx || t.n != n || t.syms != syms) {
+    t.idx = idx; t.n = n; t.syms = syms;
+    t.vars.clear();
+    for (int i = 0; i < n; i++) {
+      char* s = idx[i] >= 0 && idx[i] < count ? syms[idx[i]] : nullptr;
+      if (s && (AT(unsigned, s, 0x20) & 0xF000) == 0x7000) t.vars.push_back(&AT(void*, s, 0x1C));
+    }
   }
+  for (void** v : t.vars) if (*v == object) *v = nullptr;
 }
 
 // =====================================================================================================
@@ -342,7 +366,7 @@ void* __fastcall PickWord_h(void* self, void* edx, void* result, unsigned n, voi
 }
 
 // =====================================================================================================
-void LoopOpts_SessionBegin() { g_aniTables.clear(); g_aniLast = nullptr; }
+void LoopOpts_SessionBegin() { g_varsStale = true; g_aniTables.clear(); g_aniLast = nullptr; }
 
 void LoopOpts_WriteStats(FILE* f) {
   fprintf(f, "     zone sorts: %ld of %ld entries BAD=%ld  buffer: lines=%ld reads=%ld BAD=%ld  variable resets: %ld BAD=%ld  animation searches: %ld (%u models) BAD=%ld  words: %ld BAD=%ld\n",

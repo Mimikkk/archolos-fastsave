@@ -19,6 +19,10 @@ opt FastLogSave 3
 opt FastNameCompare 3
 opt FastMeshLookup 3
 opt FastNearestWaypoint 3
+opt FastSkip 3
+opt FastClassLookup 3
+opt FastSymbolLookup 3
+opt FastListRemove 3
 load 17
 wait 60
 load 17

@@ -28,6 +28,8 @@
 
 HOOKSPACE(zFastSaveLoad_Opt, GetGameVersion() == Engine_G2A && ZFSL_Active());
 
+#include "Text.h"
+#include <unordered_set>
 #include <emmintrin.h>
 #include <algorithm>
 
@@ -255,7 +257,7 @@ long __fastcall VRead_h(void* f, void* edx, void* dst, long n) {
     if (++b->seqSmall < kRStartAfter) return Hook_VRead(f, edx, dst, n);
     b->base = Hook_VPos(f, nullptr);
     b->len = b->off = 0; b->lastFillShort = false; b->active = true; b->fillSize = kRFirst;
-    if (b->data.size() != (size_t)kRBuf) b->data.resize(kRBuf);
+    if (b->data.size() != (size_t)kRBuf + 16) b->data.resize(kRBuf + 16);
   }
   long done = 0;
   while (done < n) {
@@ -378,10 +380,27 @@ void __fastcall RestoreStringEOL_h(void* arc, zSTRING* str) {
     return;
   }
   if (g_optMode[OPT_LineRead] == 3) { VerifiedLine(arc, file, str); return; }
+  // a whole line in the buffer without anything special in it: no copy in between
+  if (RBuf* b = RB(file, false); b && b->active && b->off < b->len) {
+    const char* p = b->data.data() + b->off, * end = b->data.data() + b->len;
+    while (p < end && *p == 0x09) p++;
+    // the vector is always larger than the text in it: there is a stop byte behind the last block
+    b->data[b->len] = 0;
+    const char* stop = FindSpecial(p, false);
+    if (stop < end && (*stop == 0x0A || *stop == 0x0D) && stop - p < 5000) {
+      SetText(str, p, (unsigned)(stop - p));
+      const long used = (long)(stop + 1 - b->data.data()) - b->off;
+      b->off += used;
+      AT(long, file, 0x2A00) = 1; AT(bool, file, 0x2A04) = false;
+      S.readServed += used;
+      S.lineFast++;
+      return;
+    }
+  }
   static std::string acc;                 // main thread only: keeps its capacity between lines
   acc.clear();
   FastLine(file, acc);
-  *str = acc.c_str();
+  SetText(str, acc.data(), (unsigned)strlen(acc.c_str()));
   S.lineFast++;
 }
 
@@ -802,6 +821,30 @@ static bool InWorldLists(void* world, void* vob) {
 
 void __fastcall RemoveFromLists_h(void*, void*);
 auto Hook_RemoveFromLists = HOOK(0x00780990, &RemoveFromLists_h);
+
+// =====================================================================================================
+// FastListRemove - also oCWorld::RemoveFromLists, for items that are in no list
+// When scripts fill the inventories of new NPCs, every item is "removed from the world" although it never was in it. Each time
+// the lists of all 28,000 objects and items are searched to the end: 0.9 s of a level change. During a session the objects in
+// the lists are noted once, and every insertion is added. What is not in the notes is in no list, and then the original has
+// no effect. An object that is noted by mistake only costs a search.
+// Only InsertInLists, RemoveFromLists, DisposeVobs and the destructor of the world change these lists.
+// =====================================================================================================
+static std::unordered_set<void*> g_inLists;
+static void* g_inListsWorld = nullptr;
+void ListNotes_Clear() { g_inListsWorld = nullptr; }
+void ListNotes_Add(void* world, void* vob) { if (g_inListsWorld == world) g_inLists.insert(vob); }
+
+static bool InNoList(void* world, void* vob) {
+  if (g_inListsWorld != world) {
+    g_inLists.clear();
+    for (unsigned off : { 0x6280u, 0x6288u })
+      for (char* n = AT(char*, AT(char*, world, off), 8); n; n = AT(char*, n, 8)) g_inLists.insert(AT(void*, n, 4));
+    g_inListsWorld = world;
+  }
+  return g_inLists.find(vob) == g_inLists.end();
+}
+
 void __fastcall RemoveFromLists_h(void* world, void* vob) {
   if (g_invDepth && vob && g_optOn[OPT_InvLoad] && IsMainThread()) {
     typedef void*(__thiscall* ClassFn)(void*);
@@ -812,11 +855,20 @@ void __fastcall RemoveFromLists_h(void* world, void* vob) {
     }
     else S.invSlow++;
   }
+  if (vob && g_optOn[OPT_ListRemove] && InSession() && IsMainThread() && AT(int, vob, 4) > 0) {
+    typedef void*(__thiscall* ClassFn)(void*);
+    if (((ClassFn)(*(void***)vob)[0])(vob) == kItemClass && InNoList(world, vob)) {
+      S.listFast++;
+      if (g_optMode[OPT_ListRemove] != 3 || !InWorldLists(world, vob)) return;
+      if (S.listBad++ < 20) Diag::Log("!!! FastListRemove: item %p is in a world list, but was not noted", vob);
+    }
+  }
   Hook_RemoveFromLists(world, vob);
+  if (g_inListsWorld == world && IsMainThread()) g_inLists.erase(vob);
 }
 
 // =====================================================================================================
-void Opt_SessionBegin() { S = Stats{}; WorldOpts_SessionBegin(); LoopOpts_SessionBegin(); NpcOpts_SessionBegin(); SaveOpts_SessionBegin(); LoadCopy_SessionBegin(); Heap_SessionBegin(); }
+void Opt_SessionBegin() { S = Stats{}; ListNotes_Clear(); WorldOpts_SessionBegin(); LoopOpts_SessionBegin(); NpcOpts_SessionBegin(); SaveOpts_SessionBegin(); LoadCopy_SessionBegin(); Heap_SessionBegin(); }
 
 void Opt_SessionEnd() {
   WFlushAll();
@@ -838,6 +890,8 @@ void Opt_WriteStats(FILE* f) {
   NpcOpts_WriteStats(f);
   SaveOpts_WriteStats(f);
   LoadCopy_WriteStats(f);
+  TextOpts_WriteStats(f);
+  fprintf(f, "     list removals: fast=%ld BAD=%ld\n", S.listFast, S.listBad);
 }
 
 } // namespace Gothic_II_Addon

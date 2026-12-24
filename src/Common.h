@@ -9,7 +9,8 @@ namespace Gothic_II_Addon {
   enum OptId { OPT_Keep, OPT_KeepLevel, OPT_Waypoints, OPT_FileRead, OPT_LineRead, OPT_StringMap, OPT_FileWrite, OPT_InfoSort,
                OPT_RayCache, OPT_GroundTrace, OPT_InvLoad, OPT_LightCache, OPT_Protect, OPT_LightPolys, OPT_WayLoad, OPT_RayTree, OPT_Heap, OPT_FileExists,
                OPT_ZoneSort, OPT_Buffer, OPT_VarReset, OPT_AniSearch, OPT_Words, OPT_NpcDelete, OPT_Routines,
-               OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_BackSave, OPT_LoadCopy, OPT_Monitors, OPT_NearWaypoint, OPT_COUNT };
+               OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_BackSave, OPT_LoadCopy, OPT_Monitors, OPT_NearWaypoint,
+               OPT_Skip, OPT_ClassLookup, OPT_SymbolLookup, OPT_ListRemove, OPT_COUNT };
   extern const char* const g_optKeys[OPT_COUNT];
   extern const char g_optLetters[OPT_COUNT + 1];
   extern int  g_optMode[OPT_COUNT];        // as configured
@@ -51,6 +52,9 @@ namespace Gothic_II_Addon {
     long copySkipped, firesKept;                     // files not copied, fires not put out while saving
     long copiesLater, copyWaitUs, devicesFast;       // files copied by the worker, time the main thread waited for it
     long nearFast, nearBad;                          // nearest waypoint searches since the last session began
+    long skips, skippedKB, skipBad;                  // blocks of text archives that were left out
+    long classFast, classBad, symbolFast, symbolBad; // classes and script symbols found by name
+    long listFast, listBad;                          // items that were in no world list
     long faults;                                     // engine errors reported during the session
   };
   extern Stats S;
@@ -58,6 +62,8 @@ namespace Gothic_II_Addon {
   // Optimizations.cpp
   void Opt_SessionBegin();
   void Opt_SessionEnd();
+  void ListNotes_Clear();                  // before a world is disposed of
+  void ListNotes_Add(void* world, void* vob);
   void Opt_WriteStats(FILE* f);
   // The inventory and item previews use small worlds of their own and dispose of them when they close. Such a tree has no
   // polygons, so nothing that is remembered about the real world becomes invalid. (An empty tree still has one leaf.)
@@ -118,6 +124,9 @@ namespace Gothic_II_Addon {
   void Stutter_OnFrame(int sessions);
   void Stutter_LogTotals();
   void SoundCache_OnFrame();
+
+  // TextOpts.cpp
+  void TextOpts_WriteStats(FILE* f);
 
   // Heap.cpp
   void Heap_EnterClone();

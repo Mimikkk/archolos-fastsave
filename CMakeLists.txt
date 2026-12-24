@@ -11,7 +11,7 @@ set(GOTHIC_API_G2A ON CACHE BOOL "" FORCE)
 add_subdirectory(deps/union-api)
 add_subdirectory(deps/gothic-api)
 
-add_library(zFastSaveLoad SHARED src/Plugin.cpp src/Optimizations.cpp src/WorldOpts.cpp src/LoopOpts.cpp src/NpcOpts.cpp src/SaveOpts.cpp src/BackgroundSave.cpp src/SaveNotice.cpp src/LoadCopy.cpp src/Stutter.cpp src/Heap.cpp src/Diag.cpp src/Fixes.cpp src/SelfTest.cpp src/Sampler.cpp)
+add_library(zFastSaveLoad SHARED src/Plugin.cpp src/Optimizations.cpp src/WorldOpts.cpp src/LoopOpts.cpp src/NpcOpts.cpp src/SaveOpts.cpp src/TextOpts.cpp src/BackgroundSave.cpp src/SaveNotice.cpp src/LoadCopy.cpp src/Stutter.cpp src/Heap.cpp src/Diag.cpp src/Fixes.cpp src/SelfTest.cpp src/Sampler.cpp)
 target_link_libraries(zFastSaveLoad PRIVATE gothic_api union_api_lib)
 target_compile_options(zFastSaveLoad PRIVATE /bigobj /W3 /wd4005 /wd4996 /utf-8 /Zi)
 target_link_options(zFastSaveLoad PRIVATE /DEBUG /MAP:zFastSaveLoad.map /OPT:REF /OPT:ICF)   # PDB for crash dumps, map for tools/crash.py
