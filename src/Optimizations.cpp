@@ -864,6 +864,7 @@ void Opt_SessionBegin() { S = Stats{}; ListNotes_Clear(); WorldOpts_SessionBegin
 void Opt_SessionEnd() {
   WFlushAll();
   g_sm.clear();
+  Keep_SessionEnd();
   SaveOpts_SessionEnd();
   WorldCache_SessionEnd();
   LoadCopy_SessionEnd();
@@ -883,6 +884,7 @@ void Opt_WriteStats(FILE* f) {
   SaveOpts_WriteStats(f);
   LoadCopy_WriteStats(f);
   TextOpts_WriteStats(f);
+  Keep_WriteStats(f);
   fprintf(f, "     list removals: fast=%ld BAD=%ld\n", S.listFast, S.listBad);
   if (S.cacheTraces) fprintf(f, "     read from the world cache file: %ld ground traces, %ld lights\n", S.cacheTraces, S.cacheLights);
 }

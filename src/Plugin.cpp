@@ -40,13 +40,13 @@ const char* const g_optKeys[OPT_COUNT] = { "KeepResources", "KeepResourcesOnChan
                                             "FastZoneSort", "FastBufferRead", "FastVarReset", "FastAniSearch", "FastWords", "FastNpcDelete", "FastRoutines",
                                             "FastBufferWrite", "FastLogSave", "FastNameCompare", "FastMeshLookup", "FastSaveCopy", "FastFireSave", "BackgroundSave",
                                             "FastLoadCopy", "FastMonitorLookup", "FastNearestWaypoint",
-                                            "FastSkip", "FastClassLookup", "FastSymbolLookup", "FastListRemove", "FastUpper" };
-const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpqkauio";
+                                            "FastSkip", "FastClassLookup", "FastSymbolLookup", "FastListRemove", "FastUpper", "FastKeepObjects" };
+const char g_optLetters[OPT_COUNT + 1] = "KCWRLMFIATVDPGNOEXSBZHQYJbgnmcfwlpqkauiov";
 // Off by default: KeepResources (about 1 % faster F12, within the noise, for 13,800 held references), KeepResourcesOnChangeLevel
 // (no gain, more memory), FastWaypoints (KmLib.dll answers these lookups before us), FastFileWrite (3 writes per save).
 static const int g_optDefault[OPT_COUNT] = { 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                                             1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-                                            1, 1, 1, 1, 1 };
+                                            1, 1, 1, 1, 1, 1 };
 int g_optMode[OPT_COUNT] = {};
 static int g_profLevel = 0;              // 0 = off, 1 = sampling profiler + per-vob call tree entries
 static int g_keepMinFreeMB = 1200;       // KeepResources is skipped when less address space than this is free
@@ -276,6 +276,7 @@ void __cdecl ObjectDeleted_h(zCObject*, zCClassDef*);
 auto Hook_ObjectDeleted = HOOK(0x005AAFD0, &ObjectDeleted_h);
 void __cdecl ObjectDeleted_h(zCObject* o, zCClassDef* d) {
   if (g_keeping) g_keptObjs.erase(o);
+  Keep_Forget(o);
   Hook_ObjectDeleted(o, d);
 }
 
@@ -396,10 +397,23 @@ void __fastcall CloseSavescreen_h(void*, void*);
 auto Hook_CloseSavescreen = HOOK(0x006C2630, &CloseSavescreen_h);
 void __fastcall CloseSavescreen_h(void* self, void* edx) { if (InClone()) return; TreeScope s("oCGame::CloseSavescreen"); Hook_CloseSavescreen(self, edx); }
 TREE_V0(0x006C2BD0, CloseLoadscreen, "oCGame::CloseLoadscreen")
-TREE_V0(0x00623D30, zDisposeWorld, "zCWorld::DisposeWorld")
-TREE_V0(0x00623C80, zDisposeStaticWorld, "zCWorld::DisposeStaticWorld")
-TREE_V0(0x00780D50, oDisposeWorld, "oCWorld::DisposeWorld")
-TREE_V0(0x00780BD0, oDisposeVobs, "oCWorld::DisposeVobs")
+static int g_disposingWorld = 0;
+#define TREE_WORLD(addr, NAME, label) \
+  void __fastcall NAME##_h(void*, void*); auto Hook_##NAME = HOOK(addr, &NAME##_h); \
+  void __fastcall NAME##_h(void* self, void* edx) { \
+    TreeScope s(label); \
+    if (IsMainThread() && ogame && ogame->GetGameWorld() == self) Keep_WorldGone(); \
+    g_disposingWorld++; Hook_##NAME(self, edx); g_disposingWorld--; }
+TREE_WORLD(0x00623D30, zDisposeWorld, "zCWorld::DisposeWorld")
+TREE_WORLD(0x00623C80, zDisposeStaticWorld, "zCWorld::DisposeStaticWorld")
+TREE_WORLD(0x00780D50, oDisposeWorld, "oCWorld::DisposeWorld")
+void __fastcall oDisposeVobs_h(void*, void*);
+auto Hook_oDisposeVobs = HOOK(0x00780BD0, &oDisposeVobs_h);
+void __fastcall oDisposeVobs_h(void* self, void* edx) {
+  TreeScope s("oCWorld::DisposeVobs");
+  if (!g_disposingWorld) Keep_Collect(self);
+  Hook_oDisposeVobs(self, edx);
+}
 TREE_V1(0x006269D0, zWorldUnarchive, "zCWorld::Unarchive", void*)
 TREE_V1(0x007B2200, WayNetUnarchive, "zCWayNet::Unarchive", void*)
 void __fastcall CopyFromCurrent_h(void*, void*, int);
@@ -453,7 +467,7 @@ int __fastcall oLoadWorld_h(void* self, void* edx, const zSTRING& n, int m) { Tr
 
 int __fastcall zLoadWorld_h(void*, void*, const zSTRING&, int);
 auto Hook_zLoadWorld = HOOK(0x006270D0, &zLoadWorld_h);
-int __fastcall zLoadWorld_h(void* self, void* edx, const zSTRING& n, int m) { LoadCopy_Join(); TreeScope s("zCWorld::LoadWorld", Z(n)); return Hook_zLoadWorld(self, edx, n, m); }
+int __fastcall zLoadWorld_h(void* self, void* edx, const zSTRING& n, int m) { LoadCopy_Join(); TreeScope s("zCWorld::LoadWorld", Z(n)); int r = Hook_zLoadWorld(self, edx, n, m); if (g_optMode[OPT_KeepObjects] != 3) Keep_Purge(); return r; }
 
 int __fastcall LoadBspTree_h(void*, void*, void*, int);
 auto Hook_LoadBspTree = HOOK(0x006262A0, &LoadBspTree_h);

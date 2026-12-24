@@ -1,0 +1,18 @@
+# FastKeepObjects switched on: reload after playing in several places, another save, dying
+load 17
+wait 60
+load 17
+wait 200
+beam HARBOUR_MARKETSTALL_01
+wait 400
+beam TELEPORT_SILBACH
+wait 300
+save 14
+wait 60
+load 14
+wait 100
+die
+wait 30
+load 17
+wait 20
+quit

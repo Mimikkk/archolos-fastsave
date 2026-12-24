@@ -10,7 +10,7 @@ namespace Gothic_II_Addon {
                OPT_RayCache, OPT_GroundTrace, OPT_InvLoad, OPT_LightCache, OPT_Protect, OPT_LightPolys, OPT_WayLoad, OPT_RayTree, OPT_Heap, OPT_FileExists,
                OPT_ZoneSort, OPT_Buffer, OPT_VarReset, OPT_AniSearch, OPT_Words, OPT_NpcDelete, OPT_Routines,
                OPT_BufWrite, OPT_LogSave, OPT_NameCompare, OPT_MeshLookup, OPT_SaveCopy, OPT_FireSave, OPT_BackSave, OPT_LoadCopy, OPT_Monitors, OPT_NearWaypoint,
-               OPT_Skip, OPT_ClassLookup, OPT_SymbolLookup, OPT_ListRemove, OPT_Upper, OPT_COUNT };
+               OPT_Skip, OPT_ClassLookup, OPT_SymbolLookup, OPT_ListRemove, OPT_Upper, OPT_KeepObjects, OPT_COUNT };
   extern const char* const g_optKeys[OPT_COUNT];
   extern const char g_optLetters[OPT_COUNT + 1];
   extern int  g_optMode[OPT_COUNT];        // as configured
@@ -57,6 +57,7 @@ namespace Gothic_II_Addon {
     long classFast, classBad, symbolFast, symbolBad; // classes and script symbols found by name
     long listFast, listBad;                          // items that were in no world list
     long cacheTraces, cacheLights;                   // answers about the static world read from a file
+    long kept, keepCollected, keepPurged, keepSame, keepBad;   // objects of the old world that stay
     long faults;                                     // engine errors reported during the session
   };
   extern Stats S;
@@ -129,6 +130,14 @@ namespace Gothic_II_Addon {
 
   // WorldCache.cpp, see also WorldCache.h
   extern bool g_worldCacheFile;
+
+  // KeepVobs.cpp
+  void Keep_Collect(void* world);          // before DisposeVobs
+  void Keep_Purge();
+  void Keep_Forget(void* object);          // an object is deleted
+  void Keep_SessionEnd();
+  void Keep_WorldGone();
+  void Keep_WriteStats(FILE* f);
 
   // TextOpts.cpp
   void TextOpts_WriteStats(FILE* f);

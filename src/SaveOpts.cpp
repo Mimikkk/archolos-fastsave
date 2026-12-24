@@ -336,7 +336,7 @@ static void HookFires() {
 // Scripts of the game patch single bytes of engine functions while a world starts. That would break a hook at the same place.
 static void CheckHooks() {
   static bool reported = false;
-  for (unsigned a : { 0x00440D80u, 0x005C7180u, 0x004476D0u, 0x00526E00u, 0x00525BC0u, 0x007A3B60u })
+  for (unsigned a : { 0x00440D80u, 0x005C7180u, 0x004476D0u, 0x00526E00u, 0x00525BC0u, 0x007A3B60u, 0x00526DF0u, 0x0077FE30u })
     if (*(unsigned char*)a != 0xE9 && !reported) { reported = true; Diag::Log("!!! the hook at %08X was overwritten by someone else", a); }
 }
 
