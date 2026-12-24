@@ -53,6 +53,7 @@ namespace Gothic_II_Addon {
     long copiesLater, copyWaitUs, devicesFast;       // files copied by the worker, time the main thread waited for it
     long nearFast, nearBad;                          // nearest waypoint searches since the last session began
     long skips, skippedKB, skipBad;                  // blocks of text archives that were left out
+    long functionsRun, functionsFast, functionsBad;  // functions of items
     long hooksShort;                                 // hooks of scripts
     long itemRun, itemFast, itemBad;                 // item scripts
     long concatBad;                                  // texts put together
@@ -143,6 +144,7 @@ namespace Gothic_II_Addon {
 
   // ItemScripts.cpp
   void ItemScripts_Forget();
+  bool ItemScripts_Function(void* item, int function, int handler);
   void ItemScripts_WriteStats(FILE* f);
 
   // ScriptHooks.cpp

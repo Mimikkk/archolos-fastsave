@@ -33,7 +33,11 @@ struct ItemKind {
 // two for each instance: with and without a name before the script runs
 static std::unordered_map<int, std::unique_ptr<ItemKind>> g_kinds;
 
-void ItemScripts_Forget() { g_kinds.clear(); }
+// the same for the functions of FastScriptHooks, with all texts before them
+struct ItemFunction : ItemKind { int function; zSTRING textsBefore[std::size(kTexts)]; };
+static std::unordered_map<int, std::unique_ptr<ItemFunction>> g_functions;
+
+void ItemScripts_Forget() { g_kinds.clear(); g_functions.clear(); }
 
 // the numbers, and whether all texts but the name are empty
 static bool Numbers(void* item, unsigned char* out) {
@@ -105,6 +109,108 @@ int __fastcall CreateInstance_h(void* self, void* edx, int index, void* fields) 
   return result;
 }
 
-void ItemScripts_WriteStats(FILE* f) { fprintf(f, "     item scripts: run=%ld copied=%ld BAD=%ld\n", S.itemRun, S.itemFast, S.itemBad); }
+// =====================================================================================================
+// Part of FastScriptHooks: 4,400 items have a function in OCITEM.MAGIC, which OCITEM__INITBYSCRIPT_HOOK calls. Those functions put the
+// texts of an item together from variables ("Restores health: 5"). One run for each instance in a load, as above.
+// =====================================================================================================
+
+// Does this function only calculate? It may read variables and call other functions of that sort, but nothing of the engine,
+// which could look at the player or at the world.
+static bool OnlyCalculates(int function, int depth = 0) {
+  static std::unordered_map<int, bool> known;
+  auto it = known.find(function);
+  if (it != known.end()) return it->second;
+  auto& table = parser->symtab.table;
+  if (depth > 6 || function < 0 || function >= table.GetNum() || table[function]->type != zPAR_TYPE_FUNC || (table[function]->flags & zPAR_FLAG_EXTERNAL)) return false;
+  // functions by the place of their code
+  static std::unordered_map<int, int> byPlace;
+  if (byPlace.empty()) for (int i = 0; i < table.GetNum(); i++) if (table[i]->type == zPAR_TYPE_FUNC && !(table[i]->flags & zPAR_FLAG_EXTERNAL)) byPlace.emplace(table[i]->single_intdata, i);
+  const unsigned char* code = parser->stack.stack;
+  int at = table[function]->single_intdata, furthest = 0;
+  bool fine = true;
+  while (fine && at >= 0 && at < parser->stack.stacksize - 5) {
+    const int here = at;
+    const unsigned char op = code[at++];
+    const int number = *(const int*)(code + at);
+    if (op == 61) {
+      auto target = byPlace.find(number);
+      const char* name = target == byPlace.end() ? nullptr : table[target->second]->name.ToChar();
+      // these three are known to be harmless: they put texts together, partly with functions of the engine
+      const bool text = name && (!strncmp(name, "CS", 2) && name[2] >= '2' && name[2] <= '9' && !name[3] || !strcmp(name, "I2S"));
+      fine = text || (target != byPlace.end() && OnlyCalculates(target->second, depth + 1));
+      at += 4;
+    }
+    else if (op == 62) fine = false;
+    else if (op == 75 || op == 76) { if (number > furthest) furthest = number; at += 4; }
+    else if (op == 64 || op == 65 || op == 67 || op == 80) at += 4;
+    else if (op == 245) at += 5;
+    else if (op == 60) { if (here >= furthest) break; }
+    else if (op > 33 && op != 70 && op != 71 && op != 72 && op != 73 && op != 74) fine = false;
+  }
+  known[function] = fine;
+  return fine;
+}
+
+static void RunHandler(void* item, int handler) {
+  // as LeGo does it: the register as a variable, and the stack of the script machine as it was
+  static zCPar_Symbol* esi = parser->GetSymbol(zSTRING("ESI"));
+  int& depth = *(int*)0x00AB6118;
+  static int keep[2048];
+  const int before = depth, old = esi->single_intdata;
+  memcpy(keep, (void*)0x00AB4118, before * 4);
+  esi->single_intdata = (int)item;
+  parser->CallFunc(handler);
+  esi->single_intdata = old;
+  memcpy((void*)0x00AB4118, keep, before * 4);
+  depth = before;
+}
+
+// true = done, false = the hook of the scripts has to run
+bool ItemScripts_Function(void* object, int function, int handler) {
+  static bool running = false;
+  if (running || !InSession() || !IsMainThread() || (unsigned)*(int*)0x00AB6118 > 2048 || !OnlyCalculates(function)) return false;
+  char* item = (char*)object;
+  unsigned char now[kSize], after[kSize];
+  Numbers(item, now);
+  auto text = [&](size_t i) -> zSTRING& { return *(zSTRING*)(item + kTexts[i]); };
+  const int instance = *(int*)(item + 0x330);
+  auto it = g_functions.find(instance);
+  bool known = it != g_functions.end() && it->second->function == function && !memcmp(now, it->second->before, kSize);
+  for (size_t i = 0; known && i < std::size(kTexts); i++) known = SameText(text(i), it->second->textsBefore[i]);
+  if (known && g_optMode[OPT_ScriptHooks] != 3) {
+    ItemFunction& k = *it->second;
+    char keep[std::size(kTexts)][0x14];
+    for (size_t i = 0; i < std::size(kTexts); i++) memcpy(keep[i], item + kTexts[i], 0x14);
+    memcpy(item + kFields, k.after, kSize);
+    for (size_t i = 0; i < std::size(kTexts); i++) {
+      memcpy(item + kTexts[i], keep[i], 0x14);
+      if (!SameText(text(i), k.texts[i])) text(i) = k.texts[i];
+    }
+    S.functionsFast++;
+    return true;
+  }
+  auto k = std::make_unique<ItemFunction>();
+  k->function = function;
+  memcpy(k->before, now, kSize);
+  for (size_t i = 0; i < std::size(kTexts); i++) k->textsBefore[i] = text(i);
+  running = true;
+  RunHandler(item, handler);
+  running = false;
+  S.functionsRun++;
+  Numbers(item, after);
+  memcpy(k->after, after, kSize);
+  for (size_t i = 0; i < std::size(kTexts); i++) k->texts[i] = text(i);
+  if (known) {
+    bool same = !memcmp(after, it->second->after, kSize);
+    for (size_t i = 0; i < std::size(kTexts); i++) same &= SameText(text(i), it->second->texts[i]);
+    if (!same && S.functionsBad++ < 20) Diag::Log("!!! FastScriptHooks: %s gives another result", parser->symtab.table[function]->name.ToChar());
+  }
+  else if (it == g_functions.end()) g_functions.emplace(instance, std::move(k));
+  return true;
+}
+
+void ItemScripts_WriteStats(FILE* f) {
+  fprintf(f, "     functions of items: run=%ld copied=%ld BAD=%ld\n", S.functionsRun, S.functionsFast, S.functionsBad);
+  fprintf(f, "     item scripts: run=%ld copied=%ld BAD=%ld\n", S.itemRun, S.itemFast, S.itemBad); }
 
 } // namespace Gothic_II_Addon

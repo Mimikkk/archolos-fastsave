@@ -26,6 +26,7 @@ opt FastListRemove 3
 opt FastUpper 3
 opt FastConcat 3
 opt FastItemScripts 3
+opt FastScriptHooks 3
 opt FastKeepObjects 3
 load 17
 wait 60

@@ -72,6 +72,14 @@ with `FastFirstPicture`, `FastKeepObjects` and `FastConcat` switched off. Run al
 | Level change to the mainland | 2.86 s | 2.43 s |
 | Level change to the sewers | 1.12 s | 0.66 s |
 
+Version 1.5 (not released yet) against 1.4, measured in the same way:
+
+| | 1.4 | 1.5 |
+|---|---|---|
+| Reload the same save (F12) | 1.26 s | 1.11 s |
+| Level change to the mainland | 2.37 s | 2.23 s |
+| Level change to the sewers, load from the main menu | 0.68 s, 2.04 s | no difference |
+
 There is no loading screen any more, but the game still stands still during that time: the last picture stays, with a turning
 ring and "Loading..." in the corner.
 
@@ -140,6 +148,8 @@ than the table, look at the `renderer:` lines in the log and try a newer GD3D11 
 | `FastFirstPicture` | 1 | After a load the game calculated half a second of the world without showing it. Now it only takes the first steps |
 | `FastKeepObjects` (V) | 1 | A reload in the same world keeps 53,000 decorations, lights and spots that are the same in the save |
 | `FastConcat` (V) | 1 | Texts are put together with one request for memory |
+| `FastItemScripts` (V) | 1 | The script of an item runs once for each kind of item in a load instead of for every item. Gain about 1 % |
+| `FastScriptHooks` (V) | 1 | Script functions that LeGo hangs on every item (11,000 times): a condition is checked by machine code, and texts of items are put together once for each kind. Only while loading, and only if the scripts are exactly the known ones |
 | `KeepResources` | 0 | Works, but gains only 1 - 3 % on F12, within the noise |
 | `KeepResourcesOnChangeLevel` | 0 | No gain, uses more memory |
 | `FastWaypoints` | 0 | Nothing to do: Archolos' own `KmLib.dll` answers these lookups first |

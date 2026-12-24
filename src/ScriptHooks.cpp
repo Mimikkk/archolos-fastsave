@@ -4,7 +4,7 @@
 // machine there and back, and runs the script. Two hooks of Archolos are called for every item in a load:
 //
 //   oCItem::InitByScript                   OCITEM__INITBYSCRIPT_HOOK: "if (itm.magic > 0) { item = itm; MEM_CallByID(itm.magic); };"
-//                                          11,000 times, and almost no item has a function there
+//                                          11,000 times. The functions put texts together, see ItemScripts.cpp
 //   oCNpcInventory::UnpackItemsInCategory  sets the variable INSIDEUNPACKITEMS at the start and clears it at both ends
 //
 // Here the condition is checked, and the variable set, by machine code. Only while objects are loaded or deleted, only if the script
@@ -25,6 +25,9 @@ static int* g_inside = nullptr;
 static void* g_full = nullptr;
 static volatile long g_short = 0;
 
+static int g_handler = -1, g_done = 0;
+static bool __cdecl Function(void* item) { return ItemScripts_Function(item, *(int*)((char*)item + g_magic), g_handler); }
+
 // 0x711D8F: ESI = the item
 static __declspec(naked) void InitByScript_stub() {
   __asm {
@@ -39,6 +42,19 @@ static __declspec(naked) void InitByScript_stub() {
     push 0x00711D95
     ret
   full:
+    pushad
+    push esi
+    call Function
+    add esp, 4
+    movzx eax, al
+    mov g_done, eax
+    popad
+    cmp g_done, 0
+    je script
+    mov edx, dword ptr [esi + 0x164]
+    push 0x00711D95
+    ret
+  script:
     jmp g_full
   }
 }
@@ -151,6 +167,7 @@ void ScriptHooks_On() {
       told = true;
       continue;
     }
+    if (s.stub == &InitByScript_stub) g_handler = index;
     if (s.stub == &InitByScript_stub) g_full = (void*)(s.at + 5 + *(int*)(s.at + 1));
     Jump(s, true);
   }
