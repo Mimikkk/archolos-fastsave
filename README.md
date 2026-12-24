@@ -1,5 +1,7 @@
 # archolos-fastsave
 
+Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/193).
+
 Faster save/load and a quality-of-life plugin setup for **The Chronicles of Myrtana: Archolos** (Steam).
 
 [![Loading without the plugin (left) and with it (right)](docs/demo.webp)](docs/demo.mp4)
