@@ -2,6 +2,11 @@
 
 Faster save/load and a quality-of-life plugin setup for **The Chronicles of Myrtana: Archolos** (Steam).
 
+[![Loading without the plugin (left) and with it (right)](docs/demo.webp)](docs/demo.mp4)
+
+Without the plugin on the left, with it on the right, in real time: load from the menu 10.0 s → 2.3 s, reload (F12) 7.5 s → 1.6 s,
+entering the sewers 3.3 s → 0.9 s. Version 1.5.0 on a laptop (i5-12500H) while the screen was recorded. Click for the video with sound.
+
 - **zFastSaveLoad** (`src/`): Union plugin that makes reloading a save three to four times faster, with a log, metrics and crash reports. See below.
 - [PROPOSAL.md](PROPOSAL.md): the plan it was built from, and what the measurements changed about it.
 - [tools/install-plugins.ps1](tools/install-plugins.ps1): installs and configures the Union plugins below.
