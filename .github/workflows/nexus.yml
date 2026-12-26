@@ -1,0 +1,41 @@
+# Puts the packages of a new release on Nexus Mods. Needs the secret NEXUSMODS_API_KEY (https://www.nexusmods.com/settings/api-keys).
+# By hand it only says what it would do, unless "publish" is checked
+name: Nexus Mods
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release, for example v1.6.0
+        required: true
+      publish:
+        description: Really upload
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency: nexus
+jobs:
+  upload:
+    # a preview is not for Nexus
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      PUBLISH: ${{ (github.event_name == 'release' || inputs.publish) && '--publish' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the packages
+        run: |
+          gh release download "$TAG" --dir packages --pattern '*.zip'
+          gh release view "$TAG" --json body --jq .body > notes.md
+      - name: Upload to Nexus Mods
+        env:
+          NEXUSMODS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+        run: python3 tools/nexus.py 193 "$TAG" packages notes.md $PUBLISH
