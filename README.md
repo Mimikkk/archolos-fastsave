@@ -15,6 +15,17 @@ entering the sewers 3.3 s → 0.9 s. Version 1.5.0 on a laptop (i5-12500H) while
 
 ## zFastSaveLoad
 
+It works with three games:
+
+| Game | File | |
+|---|---|---|
+| *The Chronicles of Myrtana: Archolos* | `build\zFastSaveLoad.dll` | what it was made and measured for; the tables below are about it |
+| *Gothic II: Night of the Raven* (2.6) | the same file | loads, saves, level changes and dying were compared with the original without a difference. The gain was not measured |
+| *Gothic I* (1.08k_mod) | `build-g1\zFastSaveLoad.dll` | an older and smaller plugin (`src/gothic1`), before in the repository [gothic-fastsave](https://github.com/Mimikkk/gothic-fastsave), with its own [settings and results](https://github.com/Mimikkk/gothic-fastsave#readme) (in Polish) |
+
+Gothic I and II need [Union](https://worldofplayers.ru/threads/40376/) installed first, Archolos already has it. The file goes to `System\Autorun\` in the
+folder of the game. For Gothic I build with CMake and `-DENGINE=G1`, in a folder of its own.
+
 ### Install
 
 Download `zFastSaveLoad-<version>.zip` from the [latest release](https://github.com/Mimikkk/archolos-fastsave/releases/latest), close
