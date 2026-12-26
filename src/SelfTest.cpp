@@ -12,6 +12,7 @@
 //   inventory                opens and closes the inventory (its small world is disposed of when it closes)
 //   stutter N                sets StutterLogMs
 //   beam WP                  moves the player to a waypoint: loads what is around it
+//   waypoints                writes the names and places of all waypoints to zFastSaveLoad\waypoints.txt
 //   sound NAME               loads a sound file like a dialog does, and logs the time
 //   lowmem N                 sets LowMemoryWarningMB
 //   opts V                   set every optimization to V (0 / 1); opt KEY V sets a single one
@@ -173,6 +174,12 @@ static void RunCommands() {
   else if (c.op == "die") { if (oCNpc::player) { oCNpc::player->SetAttribute(NPC_ATR_HITPOINTS, 0); oCNpc::player->DoDie(nullptr); } }
   else if (c.op == "inventory") { if (oCNpc::player) { oCNpc::player->OpenInventory(0); oCNpc::player->CloseInventory(); } }
   else if (c.op == "beam") { if (oCNpc::player) oCNpc::player->BeamTo(zSTRING(c.a.c_str())); }
+  else if (c.op == "waypoints") {
+    std::string all;
+    for (auto* l = ogame->GetGameWorld()->wayNet->wplist.next; l; l = l->next) { const zVEC3& p = l->data->pos; char at[64]; sprintf(at, "(%.0f,%.0f,%.0f) ", p[0], p[1], p[2]); all += l->data->name.ToChar() + std::string(at); }
+    CreateDirectoryA("zFastSaveLoad", nullptr);
+    if (FILE* f = fopen("zFastSaveLoad\waypoints.txt", "wb")) { fputs(all.c_str(), f); fclose(f); }
+  }
   else if (c.op == "sound") {
     LARGE_INTEGER a, b, f;
     QueryPerformanceFrequency(&f);
