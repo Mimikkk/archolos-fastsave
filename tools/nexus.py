@@ -32,12 +32,24 @@ def changes(notes):
     return "\n".join(points or [plain(p) for p in re.split(r"\n\s*\n", notes) if p.strip()][:1])
 
 
+def send(method, address, data, kind):
+    """to the storage, at a signed address: it must not get the key"""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(address, data, {"Content-Type": kind}, method=method), timeout=600) as answer:
+            return answer.headers.get("ETag", "").strip('"')
+    except urllib.error.HTTPError as error:
+        sys.exit(f"storage, {method}: {error.code} " + " ".join(re.findall(r"<(?:Code|Message)>([^<]*)", error.read().decode(errors="replace"))))
+
+
 def upload(package):
-    session = ask("POST", "/uploads", {"filename": package.name, "size_bytes": package.stat().st_size})
-    # a signed address of the storage: it must not get the key
-    put = urllib.request.Request(session["presigned_url"], package.read_bytes(), {"Content-Type": "application/octet-stream"}, method="PUT")
-    try: urllib.request.urlopen(put, timeout=600).close()
-    except urllib.error.HTTPError as error: sys.exit(f"upload of {package.name}: {error.code}")
+    """In parts, as the official action of Nexus Mods does it. The simple way (POST /uploads) was refused with 403"""
+    data = package.read_bytes()
+    session = ask("POST", "/uploads/multipart", {"filename": package.name, "size_bytes": str(len(data))})
+    size, parts = int(session["part_size_bytes"]), ""
+    for n, address in enumerate(session["part_presigned_urls"]):
+        tag = send("PUT", address, data[n * size:(n + 1) * size], "application/octet-stream")
+        parts += f"<Part><PartNumber>{n + 1}</PartNumber><ETag>{tag}</ETag></Part>"
+    send("POST", session["complete_presigned_url"], f"<CompleteMultipartUpload>{parts}</CompleteMultipartUpload>".encode(), "application/xml")
     ask("POST", f"/uploads/{session['id']}/finalise")
     for _ in range(60):
         if ask("GET", f"/uploads/{session['id']}")["state"] == "available": return session["id"]
