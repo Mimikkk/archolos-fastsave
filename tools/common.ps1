@@ -1,11 +1,13 @@
 # Shared settings for the build / install / self-test scripts.
 $Root      = Split-Path $PSScriptRoot -Parent
-$Archolos  = "C:\Program Files (x86)\Steam\steamapps\common\TheChroniclesOfMyrtana"
+# GOTHIC_DIR = another game to test in, for example a copy of Gothic or Gothic II
+$Archolos  = if ($env:GOTHIC_DIR) { $env:GOTHIC_DIR } else { "C:\Program Files (x86)\Steam\steamapps\common\TheChroniclesOfMyrtana" }
 $System    = Join-Path $Archolos "System"
 $Autorun   = Join-Path $System "Autorun"
 $PluginDll = Join-Path $Autorun "zFastSaveLoad.dll"
 $Logs      = Join-Path $System "zFastSaveLoad"
-$BuildDll  = Join-Path $Root "build\zFastSaveLoad.dll"
+$Exe       = if (Test-Path (Join-Path $System "Gothic2.exe")) { "Gothic2.exe" } else { "GothicMod.exe" }
+$BuildDll  = Join-Path $Root $(if ($Exe -eq "Gothic2.exe") { "build\zFastSaveLoad.dll" } else { "build-g1\zFastSaveLoad.dll" })
 $VsVars    = ""   # path to vcvarsall.bat; empty = find the newest Visual Studio or Build Tools with C++
 $env:PATH += ";C:\Program Files (x86)\Microsoft Visual Studio\Installer"
 
@@ -29,5 +31,5 @@ function Invoke-Build {
   Write-Host "build ok: $BuildDll"
 }
 function Assert-GameClosed {
-  if (Get-Process Gothic2 -ErrorAction SilentlyContinue) { throw "Archolos is running - close the game first" }
+  if (Get-Process Gothic2, GothicMod -ErrorAction SilentlyContinue) { throw "Gothic is running - close the game first" }
 }

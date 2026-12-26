@@ -5,14 +5,14 @@
 Call/jump targets that are known symbols are replaced by their names (from gothic-api Names.txt), so the
 G1 and G2A listings of one function can be diffed to spot changed struct offsets.
 """
-import os, re, subprocess, sys
+import glob, os, re, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STEAM = r"C:\Program Files (x86)\Steam\steamapps\common"
 ENGINES = {
     "g2a": (STEAM + r"\TheChroniclesOfMyrtana\System\Gothic2.exe", "Gothic_II_Addon"),
     "g1": (STEAM + r"\Gothic\system\GothicMod.exe", "Gothic_I_Classic"),
 }
-DUMPBIN = r"C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x86\dumpbin.exe"
+DUMPBIN = sorted(glob.glob("C:/Program Files*/Microsoft Visual Studio/*/*/VC/Tools/MSVC/*/bin/Hostx*/x86/dumpbin.exe"))[-1]
 
 def names(api):
     path = os.path.join(ROOT, "deps", "gothic-api", "ZenGin", api, "Names.txt")

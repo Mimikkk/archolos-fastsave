@@ -30,7 +30,7 @@ $t0 = Get-Date
 $timedOut = $false
 try {
   $env:ZFSL_SELFTEST = $file
-  $p = Start-Process "$System\Gothic2.exe" -WorkingDirectory $System -PassThru
+  $p = Start-Process "$System\$Exe" -WorkingDirectory $System -PassThru
   $env:ZFSL_SELFTEST = $null
   $end = $t0.AddSeconds($TimeoutSec); $reported = $false
   while (-not $p.WaitForExit(1000)) {

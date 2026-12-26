@@ -1,6 +1,7 @@
 // zFastSaveLoad - scripted in-game test driver.
 // Only active when the environment variable ZFSL_SELFTEST names a script file (tools\selftest.ps1 sets it).
 // One command per line, '#' starts a comment:
+//   new                      a new game, only from the main menu
 //   load N / save N          through CGameManager, like the menu does
 //   rawsave N                only writes the save files of slot N, without rendering. Several in a row run in the same
 //                            frame, so nothing in the world moves between them (compares options off / on). Directly
@@ -118,6 +119,12 @@ static void Quit() {
 // The first load happens from the main menu: pretend the player picked the slot in the load menu.
 bool SelfTest_AtMenu() {
   while (g_pc < g_cmds.size() && Configure(g_cmds[g_pc])) g_pc++;
+  if (g_pc < g_cmds.size() && g_cmds[g_pc].op == "new") {
+    g_pc++;
+    Diag::Log("SELFTEST new game from the main menu");
+    zoptions->WriteString(zSTRING("INTERNAL"), "menuAction", zSTRING("NEW_GAME"), 0);
+    return true;
+  }
   if (g_pc >= g_cmds.size() || g_cmds[g_pc].op != "load" || !gameMan || !gameMan->menu_load_savegame) return false;
   int slot = atoi(g_cmds[g_pc++].a.c_str());
   Diag::Log("SELFTEST load %d from the main menu", slot);
