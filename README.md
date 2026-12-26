@@ -1,4 +1,4 @@
-# archolos-fastsave
+# gothic-union-fastsave
 
 Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/193).
 
@@ -19,17 +19,17 @@ It works with three games:
 
 | Game | File | |
 |---|---|---|
-| *The Chronicles of Myrtana: Archolos* | `build\zFastSaveLoad.dll` | what it was made and measured for; the tables below are about it |
+| *The Chronicles of Myrtana: Archolos* | `zFastSaveLoad-<version>-Gothic2-Archolos.zip` | what it was made and measured for; the tables below are about it |
 | *Gothic II: Night of the Raven* (2.6) | the same file | loads, saves, level changes and dying were compared with the original without a difference. The gain was not measured |
-| *Gothic I* (1.08k_mod) | `build-g1\zFastSaveLoad.dll` | an older and smaller plugin (`src/gothic1`), before in the repository [gothic-fastsave](https://github.com/Mimikkk/gothic-fastsave), with its own [settings and results](https://github.com/Mimikkk/gothic-fastsave#readme) (in Polish) |
+| *Gothic I* (1.08k_mod) | `zFastSaveLoad-<version>-Gothic1.zip` | an older and smaller plugin (`src/gothic1`), before in the repository [gothic-fastsave](https://github.com/Mimikkk/gothic-fastsave), with its own [settings and results](https://github.com/Mimikkk/gothic-fastsave#readme) (in Polish) |
 
 Gothic I and II need [Union](https://worldofplayers.ru/threads/40376/) installed first, Archolos already has it. The file goes to `System\Autorun\` in the
 folder of the game. For Gothic I build with CMake and `-DENGINE=G1`, in a folder of its own.
 
 ### Install
 
-Download `zFastSaveLoad-<version>.zip` from the [latest release](https://github.com/Mimikkk/archolos-fastsave/releases/latest), close
-the game and copy `zFastSaveLoad.dll` to `TheChroniclesOfMyrtana\System\Autorun\`. Create the folder `Autorun` if it does not exist.
+Download the package for your game from the [latest release](https://github.com/Mimikkk/gothic-union-fastsave/releases/latest), close the game and unpack it into the folder of the game. The file ends up at
+`System\\Autorun\\zFastSaveLoad.dll`.
 
 To build it yourself instead (about a minute), you need:
 - **The Chronicles of Myrtana: Archolos** from Steam. It already contains Union, which loads the plugin.
@@ -39,8 +39,8 @@ To build it yourself instead (about a minute), you need:
 Close the game, then run in PowerShell:
 
 ```powershell
-git clone --recurse-submodules https://github.com/Mimikkk/archolos-fastsave.git
-cd archolos-fastsave
+git clone --recurse-submodules https://github.com/Mimikkk/gothic-union-fastsave.git
+cd gothic-union-fastsave
 powershell -ExecutionPolicy Bypass -File tools\dev.ps1
 ```
 
@@ -109,7 +109,7 @@ also with all options off. In most runs it also jumps once by 70 - 110 MB, seen 
 Not tested: the worlds Island, Ulryk and Endgame.
 
 **The renderer matters:** one player measured 14 s per reload with the GD3D11 version `X17.8-dev3` (2021) and 3.7 s with
-`X17.8-rev'SK9` (2025), see [issue #1](https://github.com/Mimikkk/archolos-fastsave/issues/1). If your loads are much slower
+`X17.8-rev'SK9` (2025), see [issue #1](https://github.com/Mimikkk/gothic-union-fastsave/issues/1). If your loads are much slower
 than the table, look at the `renderer:` lines in the log and try a newer GD3D11 or another renderer.
 
 **Known problem:** in 2 of about 80 test runs the game got stuck while closing (once for 22 s, once until it was killed after
