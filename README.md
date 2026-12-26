@@ -2,11 +2,12 @@
 
 Also on [Nexus Mods](https://www.nexusmods.com/gothic2/mods/193).
 
-Faster save/load and a quality-of-life plugin setup for **The Chronicles of Myrtana: Archolos** (Steam).
+Union plugin for *The Chronicles of Myrtana: Archolos*, *Gothic II: Night of the Raven* and *Gothic I*: faster loading and saving.
+This repository also has a script that sets up some useful plugins for Archolos.
 
 [![Loading without the plugin (left) and with it (right)](docs/demo.webp)](docs/demo.mp4)
 
-Without the plugin on the left, with it on the right, in real time: load from the menu 10.0 s → 2.3 s, reload (F12) 7.5 s → 1.6 s,
+Archolos without the plugin on the left, with it on the right, in real time: load from the menu 10.0 s → 2.3 s, reload (F12) 7.5 s → 1.6 s,
 entering the sewers 3.3 s → 0.9 s. Version 1.5.0 on a laptop (i5-12500H) while the screen was recorded. Click for the video with sound.
 
 - **zFastSaveLoad** (`src/`): Union plugin that makes reloading a save three to four times faster, with a log, metrics and crash reports. See below.
@@ -29,9 +30,9 @@ folder of the game. For Gothic I build with CMake and `-DENGINE=G1`, in a folder
 ### Install
 
 Download the package for your game from the [latest release](https://github.com/Mimikkk/gothic-union-fastsave/releases/latest), close the game and unpack it into the folder of the game. The file ends up at
-`System\\Autorun\\zFastSaveLoad.dll`.
+`System\Autorun\zFastSaveLoad.dll`.
 
-To build it yourself instead (about a minute), you need:
+To build it yourself for Archolos instead (about a minute), you need:
 - **The Chronicles of Myrtana: Archolos** from Steam. It already contains Union, which loads the plugin.
 - **Git**
 - **Visual Studio 2022** (Community or just the Build Tools) with the workload *Desktop development with C++*, which includes CMake and Ninja.
@@ -53,7 +54,7 @@ found automatically. If Steam is not in its default folder, change `$Archolos` i
 
 ### Results
 
-Measured on 2026-12-21 with one mid-game mainland save. The PC was busy with other programs, so single loads can take
+All numbers are from Archolos. Measured on 2026-12-21 with one mid-game mainland save. The PC was busy with other programs, so single loads can take
 twice as long:
 
 | | Options off | Options on |
@@ -203,7 +204,7 @@ A crash while the plugins are still being loaded, before the log is open, is not
 | `loaded_state.txt` | Whether the loaded world is the same with options off and on; evaluate with `tools\savecmp.py` |
 | `scripts.txt`, `scripts_levels.txt` | Whether the scripts are the same with the options off and on: all 234,000 variables, the byte code and the machine code of the game; compare with `tools\samescripts.py` |
 | `marathon.txt` | 115 loads, saves and level changes in a row, with dying in between |
-| `keep_state.txt` | Whether a world with kept objects is the same as one that was read completely; compare with `toolssameobjects.py` |
+| `keep_state.txt` | Whether a world with kept objects is the same as one that was read completely; compare with `tools\sameobjects.py` |
 | `f12_ab.txt`, `levels_ab.txt`, `keep.txt` | Timings with options off and on |
 | `save_verify.txt` | The save options against the original, and the same moment saved with the options off and on; compare with `tools\samesave.py` |
 | `background.txt`, `background_stress.txt` | Saves in the background, with loads, level changes and quitting while a save is still running |
@@ -211,8 +212,7 @@ A crash while the plugins are still being loaded, before the log is open, is not
 | `stutter.txt`, `stutter_places.txt` | What makes single frames slow |
 | `play_off.txt`, `play_on.txt`, `ab_new_load.txt`, `ab_loadcopy.txt` | Timings with options off and on |
 | `bench.txt` | Menu load, F12, level changes and a save, to compare two versions |
-| `rank.txt` | Profiles for `tools
-ank.py`, which ranks where the time of a load goes |
+| `rank.txt` | Profiles for `tools\rank.py`, which ranks where the time of a load goes |
 | `level_verify.txt`, `cache_verify.txt`, `heap17.txt` | World lists, the world cache file and the own heap against the original |
 | `memory_off.txt` | Memory over several level changes with options off |
 | `crash_main.txt`, `crash_thread.txt` | Crash reports (run with `-ExpectCrash`). The game's crash window overwrites the clipboard |
